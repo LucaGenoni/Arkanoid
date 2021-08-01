@@ -4,25 +4,39 @@ $(document).ready(function(){
     $(document).on('keydown', function(evt){
         //Esc pressed during the gameplay: the "Menu" screen is opened
         if (evt.key === "Escape" || evt.key === "Esc"){
-            if ($("#menu").css("display") === "none"){
+            if ($("#menu").css("display") === "none" && !game.isOver()){
                 document.getElementById('menu').style.display = "block";
             }
         }
-        //"1" pressed during the gameplay: the camera parameters can be modified
-        else if (evt.key === "1"){
-            document.getElementById('camera').style.display = "inline-block";
-            document.getElementById('lights').style.display = "none";
-        }
-        //"2" pressed during the gameplay: the lights parameters can be modified
-        else if (evt.key === "2"){
-            document.getElementById('lights').style.display = "inline-block";
-            document.getElementById('camera').style.display = "none";
-        }
-        //"0" pressed during the gameplay: if camera and/or lights changes were enabled, they are disabled
-        else if (evt.key === "0" && ($("#lights").css("display") !== "none" || $("#camera").css("display") !== "none")){
-            document.getElementById('camera').style.display = "none";
-            document.getElementById('lights').style.display = "none";
-        }
+    });
+
+    //"Advanced options" in the menu shows or hides the camera and lights panels
+    // theme picker: one button per theme, with a swatch of its colours
+    Object.keys(THEMES).forEach(function (key) {
+        var t = THEMES[key];
+        var stops = [t.ui.accent, t.blocks.rows[0], t.blocks.rows[2], t.ui.accent2].join(", ");
+        var btn = $('<button type="button" class="theme-option"></button>')
+            .attr("data-theme", key)
+            .append($('<span class="theme-swatch"></span>').css("background", "linear-gradient(90deg, " + stops + ")"))
+            .append($('<span class="theme-name"></span>').text(t.label));
+        btn.click(function () { setTheme(key); });
+        if (key === themeName) btn.addClass("active");
+        $("#theme-list").append(btn);
+    });
+
+    $("#advanced-menu").click(function(){
+        $("body").toggleClass("advanced");
+        $(this).text($("body").hasClass("advanced") ? "Hide advanced options" : "Advanced options");
+    });
+
+    //clicking the camera / lights icon opens the matching panel
+    $("#camera").click(function(){
+        $("body").addClass("advanced");
+        document.getElementById('camera-toolbox').style.display = "flex";
+    });
+    $("#lights").click(function(){
+        $("body").addClass("advanced");
+        document.getElementById('lights-toolbox').style.display = "flex";
     });
 
     //handling the Camera Toolbox appearance / disappearance
@@ -47,6 +61,7 @@ $(document).ready(function(){
     
     //The "gear" icon has been pressed during the gameplay: the "Menu" screen is opened
     $("#menu-gear").click(function(){
+        if (game.isOver()) return;
         document.getElementById('menu').style.display = "block";
         game.pause();
     });
@@ -57,23 +72,21 @@ $(document).ready(function(){
         game.resume();
     });
 
-    //Click on Quit while in "Menu" screen: exit from the menu
+    //Click on Quit while in "Menu" screen: leave this game and start a new one
     $("#quit-menu").click(function(){
-        document.getElementById('menu').style.display = "none";
-        game.resume();
+        restartGame();
     });
-    
-    $(".restart-game").click(function(){
-        console.log("Restarting the game...");
-        //if the player has won the game and wants to restart a new one, close the victory screen
-        if ($("#victory-screen").css("display") !== "none" ){
-            document.getElementById('victory-screen').style.display = "none";
-        }
 
-        //if the player has lost the game and wants to restart a new one, close the victory screen
-        else if ($("#lost-screen").css("display") !== "none" ){
-            document.getElementById('lost-screen').style.display = "none";
-        }
+    $(".restart-game").click(function(){
+        restartGame();
+    });
+
+    function restartGame(){
+        console.log("Restarting the game...");
+        //close every end screen and the menu, whatever is open
+        ['victory-screen', 'lost-screen', 'lost-screen-schifo', 'menu'].forEach(function(id){
+            document.getElementById(id).style.display = "none";
+        });
         
         //in any case, restart the game creating a new one:
         
@@ -110,36 +123,20 @@ $(document).ready(function(){
         //then, the game
         game = new Arkanoid(map3);
         game.play();
-    });
+    }
 
-    //substitute the default values of camera/lights menus with the actual values used
-    
-    /*<-------- Camera -------->*/
-    $("#camera-x-value").html(Math.floor(10*space._pos_cam[0])/10);
-    $("#camera-y-value").html(Math.floor(10*space._pos_cam[1])/10);
-    $("#camera-z-value").html(Math.floor(10*space._pos_cam[2])/10);
-    $("#fovy-value").html(Math.floor(10*space._fovy)/10);
-    $("#elev-value").html(Math.floor(10*space._elev)/10);
-    $("#angle-value").html(Math.floor(10*space._ang)/10);
-    $("#w-value").html(Math.floor(10*space._w)/10);
-    $("#h-value").html(Math.floor(10*space._h)/10);
-    $("#n-value").html(Math.floor(10*space._n)/10);
-    $("#f-value").html(Math.floor(10*space._f)/10);
-    
-    /*<-------- Lights -------->*/
-    $("#l_pos-x-value").html(Math.floor(10*setup.globalsLight.l_pos[0])/10);
-    $("#l_pos-y-value").html(Math.floor(10*setup.globalsLight.l_pos[1])/10);
-    $("#l_pos-z-value").html(Math.floor(10*setup.globalsLight.l_pos[2])/10);
-    $("#l_dir-x-value").html(Math.floor(10*setup.globalsLight.l_dir[0])/10);
-    $("#l_dir-y-value").html(Math.floor(10*setup.globalsLight.l_dir[1])/10);
-    $("#l_dir-z-value").html(Math.floor(10*setup.globalsLight.l_dir[2])/10);
-    
+    //show in the camera/lights menus the values actually in use
+    refreshPanel();
+    //keys legend, built from the controls map
+    buildLegend();
+
     //handling the pressure of each button in the camera/lights menus (when the pressure of one < or > button happens,
     //we check which parameter the button influences, and then depending from whether the button was < or > we change
     //the value accordingly both in the js file and in the camera/lights menu.
     $(".dropdown-item").click(function(){
         space._type = $(this).text();
         space._init = true;
+        refreshPanel();
     });
     $(".btn-sm").click(function(){
 
@@ -210,29 +207,7 @@ $(document).ready(function(){
             }
         }
 
-        if ($(this).siblings("p").text() === "w :"){
-            if ($(this).text() === " < "){
-                space._w = space._w - .1;
-                $("#w-value").html(Math.floor(10*space._w)/10);
-            }
-            else if ($(this).text() === " > "){
-                space._w = space._w + .1;
-                $("#w-value").html(Math.floor(10*space._w)/10);
-            }
-        }
-
-        if ($(this).siblings("p").text() === "h :"){
-            if ($(this).text() === " < "){
-                space._h = space._h - .1;
-                $("#h-value").html(Math.floor(10*space._h)/10);
-            }
-            else if ($(this).text() === " > "){
-                space._h = space._h + .1;
-                $("#h-value").html(Math.floor(10*space._h)/10);
-            }
-        }
-
-        if ($(this).siblings("p").text() === "n :"){
+if ($(this).siblings("p").text() === "n :"){
             if ($(this).text() === " < "){
                 space._n = space._n - .1;
                 $("#n-value").html(Math.floor(10*space._n)/10);
@@ -270,3 +245,18 @@ $(document).ready(function(){
 
     });
 });
+
+//writes in the camera/lights menus the values in use (called after every change)
+function refreshPanel(){
+    if (typeof $ === "undefined") return;
+    var show = function(id, value){ $(id).html(Math.round(10*value)/10); };
+    show("#camera-x-value", space._pos_cam[0]);
+    show("#camera-y-value", space._pos_cam[1]);
+    show("#camera-z-value", space._pos_cam[2]);
+    show("#fovy-value", space._fovy);
+    show("#elev-value", space._elev);
+    show("#angle-value", space._ang);
+    show("#n-value", space._n);
+    show("#f-value", space._f);
+    show("#l_dir-y-value", setup.globalsLight.l_dir[1]);
+}
