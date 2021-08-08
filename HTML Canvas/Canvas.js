@@ -59,6 +59,10 @@ $(document).ready(function(){
         }
     });
     
+    //on-screen controls (lib/ctlpanel.js) and help overlay (lib/help.js)
+    $("#ctl-button").on("click", function(){ ctlPanel.toggle(); });
+    $("#help-button").on("click", function(){ help.open(); });
+
     //The "gear" icon has been pressed during the gameplay: the "Menu" screen is opened
     $("#menu-gear").click(function(){
         if (game.isOver()) return;
@@ -96,32 +100,8 @@ $(document).ready(function(){
         document.getElementById('life-2').style.display = "inline-block";
         document.getElementById('life-3').style.display = "inline-block";
         
-        map2 = [
-            [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,],
-            [0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,0,],
-            [0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,],
-            [0,0,0,0,0,0,0,0,0,2,2,2,2,2,0,3,0,],
-            [0,0,0,0,0,0,0,0,2,0,2,2,4,2,3,0,0,],
-            [0,0,0,0,0,0,0,0,2,0,2,2,2,2,0,0,0,],
-            [0,0,0,0,0,0,0,0,0,0,2,2,2,2,0,0,0,],
-            [0,0,0,0,0,0,0,0,2,0,2,2,2,2,0,0,0,],
-            [0,0,0,0,0,0,0,0,2,0,2,2,4,2,3,0,0,],
-            [0,0,0,0,0,0,0,0,0,2,2,2,2,2,0,3,0,],
-            [0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,],
-            [0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,0,],
-            [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,],
-        ];
-        map3 = [];
-        map2.forEach(e => {
-            var column = [];
-            for (let i = 0; i < e.length; i++) {
-                const num = e[i];
-                column.push(num,num);
-            }
-            map3.push(column)
-        });
-        //then, the game
-        game = new Arkanoid(map3);
+        //then, the game from the first level (lib/levels.js)
+        game = new Arkanoid(0);
         game.play();
     }
 

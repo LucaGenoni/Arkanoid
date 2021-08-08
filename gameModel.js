@@ -9,12 +9,14 @@ const DAY_LENGTH = 60;
 var arkanoidFrame = null;
 // power-up effects last this many seconds of play
 const POWERUP_SECONDS = 12;
-// smallest angle between the ball and the horizontal after a bar bounce (degrees)
-const MIN_BOUNCE_ANGLE = 15;
 // drawn half height of the blocks: low slabs, so their front faces do not dominate
 const BLOCK_HEIGHT = 0.045;
-// visible gap between blocks (world units, taken off each half size)
-const BLOCK_GAP = 0.008;
+// the gap between blocks is part of the level grid: Levels.GRID.gap in lib/levels.js
+// falling power-up capsule, half extents: its own size, whatever block it came from
+const POWERUP_SIZE = [0.055, 0.026, 0.026];
+// new level: the formation comes down from this high in this many seconds
+const TRANSITION_TIME = 1.0;
+const TRANSITION_DROP = 1.4;
 // arena reactions: the Scene node tilts on block hits and shakes on a lost life
 // (only the drawing moves: collisions live in the Field space). Toggled with R.
 var arenaReactions = true;
@@ -35,7 +37,7 @@ function debugLog() {
 }
 
 class Arkanoid {
-	constructor(mapBlocks,velocityBall,velocityBar) {
+	constructor(levelIndex,velocityBall,velocityBar) {
 		console.log("Preparing the game...");
 		this.velocityBall = velocityBall ? velocityBall:0.025;
 		this.velocityBar = velocityBar ? velocityBar:0.05;
@@ -47,13 +49,14 @@ class Arkanoid {
 		this.score = 0;
 		this.lives = 3;
 		this.pity = 0;
-		this.collisionsCounter = 0;
 		// seconds spent in "Playing": pauses and the aiming phase do not count
 		this.playTime = 0;
 		// running power-up effects: parameter -> simulation steps left
 		this.effects = {};
 		// keys held down, so releasing one direction keeps the other
 		this.held = { left: false, right: false, up: false, down: false };
+		// field x the finger asks the bar to reach (null: no touch), see lib/touch.js
+		this.touchBarX = null;
 
 		this.powerUpVelocity = 0.005;
 
@@ -83,7 +86,6 @@ class Arkanoid {
 		};
 		newObj = setup.newObject("Bar",coordinate,dimensions,uniform, setup.shaders.lightTextureNormal, setup.geometries.bar);
 		newObj.move = 0;
-		newObj.letGo = true;
 		newObj.updateLocal = function () {
 			this.uniforms.u_world = utils.multiplyMatrices(
 				utils.MakeTranslateMatrix(this.center[0], this.center[1], 0),
@@ -237,47 +239,13 @@ class Arkanoid {
 		};
 		this.arrow = newObj;
 
-		// CREATE BLOCKS (AND INITIALIZE POWERUPS LIST)
-
+		// CREATE BLOCKS (from lib/levels.js) AND INITIALIZE POWERUPS LIST
+		this.levelIndex = levelIndex || 0;
+		this.formationOffset = 0;
 		this.block = [];
 		this.powerup = [];
-		var power;
-		var powerUpsCount = 0;
-		for (var x = 0; x < mapBlocks.length; x++) {
-			for (var y = 0; y < mapBlocks[x].length; y++) {
-				var typeBlock = mapBlocks[x][y];
-				if (typeBlock !== 0) { //to add different typeblock make more cases with 1,2,3 block
-					var color = Arkanoid.blockColor(typeBlock, y);
-					coordinate = [(2 * x - mapBlocks.length + 1) / mapBlocks.length, (2 * y - mapBlocks[x].length + 1) / mapBlocks[x].length, 0];
-					dimensions = [1 / mapBlocks.length, 1 / mapBlocks[x].length, 0.1];
-					power = false;
-					if (this.willHavePowerUp()) {
-						power = true;
-						powerUpsCount += 1;
-					}
-					// create block
-					uniform = {
-						u_color: color,
-						u_world: utils.multiplyMatrices(
-							utils.MakeTranslateMatrix(coordinate[0], coordinate[1], 0),
-							utils.MakeScaleNuMatrix(dimensions[0] - BLOCK_GAP, dimensions[1] - BLOCK_GAP, BLOCK_HEIGHT),
-						),
-						u_diffuseTexture: { texture: setup.textures.blockDiffuse, sampler: setup.samplers.nearest },
-						u_normalTexture: { texture: setup.textures.blockNormal, sampler: setup.samplers.nearest },
-						u_glowTexture: { texture: setup.textures.blockGlow, sampler: setup.samplers.nearest },
-						u_glowColor: color,
-						u_glow: 0.6,
-						
-					};
-					newObj = setup.newObject("Block " + this.block.length, coordinate, dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube );
-					newObj.hasPowerUp = power;
-					newObj.typeBlock = typeBlock;
-					newObj.row = y;
-					newObj.powerUpType = Math.floor(4* Math.random()) + 1; //identifies the upgrade (possible values: 1, 2, 3, 4),
-					this.block.push(newObj);
-				}
-			}
-		}
+		this.createBlocks(Levels.LEVELS[this.levelIndex]);
+		this.showLevel();
 		this.totalBlocks = this.block.length;
 		// create attributes for collision detection
 		this.updateSpigoliObject(this.bar);
@@ -285,6 +253,88 @@ class Arkanoid {
 		for (x = 0; x < this.sponde.length; x++) this.updateSpigoliObject(this.sponde[x]);
 		this.fx = { tiltX: 0, tiltY: 0, vX: 0, vY: 0, shake: 0, offX: 0, offY: 0 };
 		this.buildScene();
+	}
+
+	// blocks of a level, with the fixed size given by lib/levels.js
+	createBlocks(level) {
+		var out = Levels.layout(level);
+		var self = this;
+		out.blocks.forEach(function (cell) {
+			var color = Arkanoid.blockColor(cell.typeBlock, cell.colourRow);
+			var dimensions = [cell.hx, cell.hy, BLOCK_HEIGHT];
+			var uniform = {
+				u_color: color,
+				u_world: utils.multiplyMatrices(
+					utils.MakeTranslateMatrix(cell.cx, cell.cy, 0),
+					utils.MakeScaleNuMatrix(dimensions[0], dimensions[1], dimensions[2])
+				),
+				u_diffuseTexture: { texture: setup.textures.blockDiffuse, sampler: setup.samplers.nearest },
+				u_normalTexture: { texture: setup.textures.blockNormal, sampler: setup.samplers.nearest },
+				u_glowTexture: { texture: setup.textures.blockGlow, sampler: setup.samplers.nearest },
+				u_glowColor: color,
+				u_glow: 0.6,
+			};
+			var b = setup.newObject("Block " + self.block.length, [cell.cx, cell.cy, 0], dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube);
+			b.hasPowerUp = self.willHavePowerUp();
+			b.typeBlock = cell.typeBlock;
+			b.row = cell.colourRow;
+			b.hits = cell.hits;
+			b.powerUpType = Math.floor(4 * Math.random()) + 1; //identifies the upgrade (possible values: 1, 2, 3, 4)
+			self.updateSpigoliObject(b);
+			self.block.push(b);
+		});
+	}
+
+	// one scene graph node per block, below the formation
+	addBlockNodes() {
+		var formation = this.scene.formation;
+		this.block.forEach(function (b) {
+			if (b.node) return;
+			b.node = formation.add(new Node(b.name))
+				.setT(b.center[0], b.center[1], 0)
+				.setS(b.dimensions[0], b.dimensions[1], BLOCK_HEIGHT);
+		});
+	}
+
+	showLevel() {
+		var lv = Levels.LEVELS[this.levelIndex];
+		$(".ui-level").text("Level " + (this.levelIndex + 1) + "/" + Levels.LEVELS.length + " · " + lv.name);
+	}
+
+	// cleared a level that is not the last: keep score and lives, bring the next one down
+	startNextLevel() {
+		this.levelIndex += 1;
+		this.powerup = [];
+		this.effects = {};
+		this.velocityBall = this.baseVelocityBall;
+		this.setBarWidth(this.baseBarWidth, true);
+		this.trail.length = 0;
+		this.ballAngle = 90;
+		this.ball.center = [this.bar.center[0], this.bar.center[1] + this.ball.radius + this.bar.dimensions[1]];
+		this.ball.direction = [0, 1, 0];
+		this.arrow.updateLocal();
+		this.createBlocks(Levels.LEVELS[this.levelIndex]);
+		this.totalBlocks += this.block.length;
+		this.addBlockNodes();
+		this.transitionTime = 0;
+		this.formationOffset = TRANSITION_DROP;
+		this.showLevel();
+		this.changeState("Transition");
+	}
+
+	// the new formation comes down; the bar can already move and aim
+	stepTransition() {
+		game.stepStarting();
+		game.transitionTime += SIM_STEP;
+		var k = Math.min(game.transitionTime / TRANSITION_TIME, 1);
+		var ease = 1 - Math.pow(1 - k, 3);
+		game.formationOffset = TRANSITION_DROP * (1 - ease);
+		if (k >= 1) {
+			game.formationOffset = 0;
+			game.syncScene();
+			game.syncCollisions();
+			game.changeState("Starting");
+		}
 	}
 
 	// a hit tilts the arena away from where the ball was going, stronger when faster
@@ -336,11 +386,6 @@ class Arkanoid {
 		});
 		sc.field = sc.root.add(new Node("Field"));
 		sc.formation = sc.field.add(new Node("Formation"));
-		this.block.forEach(function (b) {
-			b.node = sc.formation.add(new Node(b.name))
-				.setT(b.center[0], b.center[1], 0)
-				.setS(b.dimensions[0] - BLOCK_GAP, b.dimensions[1] - BLOCK_GAP, BLOCK_HEIGHT);
-		});
 		sc.powerups = sc.field.add(new Node("Power-ups"));
 		sc.bar = sc.field.add(new Node("Bar"));
 		this.barParts.forEach(function (p) { p.node = sc.bar.add(new Node(p.name)); });
@@ -350,6 +395,7 @@ class Arkanoid {
 		// the trail points are stored in field space: this node undoes the ball offset
 		sc.trail = sc.ball.add(new Node("Trail"));
 		this.scene = sc;
+		this.addBlockNodes();
 		this.syncScene();
 		this.syncCollisions();
 	}
@@ -369,7 +415,8 @@ class Arkanoid {
 	syncScene() {
 		var sc = this.scene, bar = this.bar, ball = this.ball, fx = this.fx;
 		sc.root.setT(fx.offX, fx.offY, 0).setR(fx.tiltX, fx.tiltY, 0);
-		sc.formation.setChildren(this.block.map(function (b) { return b.node; }));
+		sc.formation.setT(0, this.formationOffset, 0)
+			.setChildren(this.block.map(function (b) { return b.node; }));
 		var inner = Math.max(bar.dimensions[0] - bar.dimensions[1], 0.001);
 		var h = bar.dimensions[1], d = bar.dimensions[2];
 		sc.bar.setT(bar.center[0], bar.center[1], 0);
@@ -445,6 +492,15 @@ class Arkanoid {
 		this.arrow.move = (this.held.up ? 1 : 0) - (this.held.down ? 1 : 0);
 	}
 
+	// touch: the bar chases the finger at the keyboard speed at most,
+	// slowing down on the last step so it stops exactly under the finger
+	applyTouch() {
+		if (game.touchBarX === null) return;
+		var step = game.velocityBar * STEP_SCALE;
+		var m = (game.touchBarX - game.bar.center[0]) / step;
+		game.bar.move = Math.max(-1, Math.min(1, m));
+	}
+
 	// the window lost the focus: forget the keys held down
 	releaseKeys() {
 		this.held = { left: false, right: false, up: false, down: false };
@@ -518,6 +574,14 @@ class Arkanoid {
 				VP = space.getVP();
 				game.drawGame(VP);
 				break;
+			case "Transition":
+				while (game.accumulator >= SIM_STEP && game.state === "Transition") {
+					game.stepTransition();
+					game.accumulator -= SIM_STEP;
+				}
+				VP = space.getVP();
+				game.drawGame(VP);
+				break;
 			default:
 				debugLog("Block refresh");
 				break;
@@ -535,9 +599,10 @@ class Arkanoid {
 		game.stepLight();
 		game.stepArena();
 		game.stepBarWidth();
+		game.applyTouch();
 		game.trail.length = 0;
 		// update position of the bar
-		if (game.bar.move !== 0 && !game.bar.checkMultipleCollisions){
+		if (game.bar.move !== 0){
 			var tempChange = game.bar.center[0] + game.bar.move * game.velocityBar * STEP_SCALE;
 			if (tempChange <= -1 + game.bar.dimensions[0]) tempChange = -1 + game.bar.dimensions[0];
 			if (tempChange >= 1 - game.bar.dimensions[0]) tempChange = 1 - game.bar.dimensions[0];
@@ -556,9 +621,11 @@ class Arkanoid {
 
 	// returns false when the ball is lost
 	stepPlaying() {
+		var previousBarX = game.bar.center[0];
 		game.stepLight();
 		game.stepArena();
 		game.stepBarWidth();
+		game.applyTouch();
 		var velocityBall = game.velocityBall * STEP_SCALE;
 		// update position of the bar
 		// (the old check "bar moving into the ball" read ball0/ball1 before they were set,
@@ -571,25 +638,6 @@ class Arkanoid {
 			game.updateSpigoliObject(game.bar);
 		}
 
-		if(game.collisionsCounter > 1){
-			// nearly horizontal or vertical after several wall hits: nudge the angle,
-			// keeping the vertical direction (atan2 keeps the sign of dy)
-			var d = game.ball.direction;
-			var angle = Math.atan2(d[1], d[0]);
-			var correction = 0.04;
-			var a = Math.abs(angle);
-			if (Math.abs(a - Math.PI/2) < correction || a < correction || a > Math.PI-correction) {
-				debugLog("correction",angle);
-				angle += Math.random() > 0.5 ? correction : -correction;
-				game.ball.direction = [Math.cos(angle), Math.sin(angle), 0];
-				game.collisionsCounter=0
-			}
-		}
-
-		// update position of the ball
-		var ball0 = game.ball.center[0] + game.ball.direction[0] * velocityBall;
-		var ball1 = game.ball.center[1] + game.ball.direction[1] * velocityBall;
-
 		//update position of each rendered power-up and check collisions
 		//(backwards, so removing one does not skip the next)
 		for (let i = game.powerup.length - 1; i >= 0; i--){
@@ -598,78 +646,42 @@ class Arkanoid {
 			else if (game.powerup[i].center[1] < -1 - game.powerup[i].dimensions[1]) game.powerup.splice(i, 1);
 		}
 
+		// move the ball with continuous collisions (lib/physics.js)
+		var ball = game.ball, bar = game.bar;
+		bar.vx = (bar.center[0] - previousBarX) / SIM_STEP;
+		var body = {
+			x: ball.center[0], y: ball.center[1],
+			dx: ball.direction[0], dy: ball.direction[1],
+			r: ball.radius, speed: game.velocityBall * 60,
+		};
+		var world = {
+			walls: game.wallPlanes(),
+			blocks: game.block.map(function (b) {
+				return { cx: b.center[0], cy: b.center[1], hx: b.dimensions[0], hy: b.dimensions[1] };
+			}),
+			// the bar is a capsule: a body between two half circles as tall as the bar
+			bar: { cx: bar.center[0], cy: bar.center[1], a: Math.max(bar.dimensions[0] - bar.dimensions[1], 0.001), R: bar.dimensions[1], vx: bar.vx },
+		};
+		var events = Physics.moveBall(body, velocityBall, world);
+		ball.center[0] = body.x; ball.center[1] = body.y;
+		ball.direction = [body.dx, body.dy, 0];
+
+		// broken blocks, removed from the last so the indices stay valid
+		var broken = events.filter(function (e) { return e.type === "block"; })
+			.map(function (e) { return e.index; }).sort(function (a, b) { return b - a; });
+		broken.forEach(function (i) {
+			var b = game.block[i];
+			if (b.hasPowerUp) game.preparePowerUp(b.powerUpType, b.center, b.dimensions);
+			game.block.splice(i, 1);
+			game.updateScore();
+		});
+		if (broken.length > 0) game.kickArena(ball.direction, Math.min(broken.length, 2));
+
 		// check lost condition
-		if (ball1 < -1 - game.ball.radius*3 || Math.abs(ball0)>1) {
+		if (ball.center[1] < -1 - ball.radius*3) {
 			game.handleLifeLoss();
 			return false;
 		}
-		// collisions with objects
-		if (game.collision(ball0,ball1,game.bar) > 0) {
-
-			var center_dist = Math.abs(ball0 - game.bar.center[0]);
-			//if the ball hits the right side of the bar, it will always bounce right
-			if (ball0 >= game.bar.center[0] ) game.ball.direction[0] = Math.abs(game.ball.direction[0]) + 1.1 * center_dist;
-			//instead if the ball hits the left side of the bar, it will always bounce left
-			else game.ball.direction[0] = -Math.abs(game.ball.direction[0]) - 1.1 * center_dist;
-			// the ball always leaves the bar upwards, never flatter than MIN_BOUNCE_ANGLE;
-			// building it from the angle also keeps the direction unit length (constant speed)
-			var minAngle = utils.degToRad(MIN_BOUNCE_ANGLE);
-			var exitAngle = Math.atan2(Math.abs(game.ball.direction[1]), game.ball.direction[0]);
-			exitAngle = Math.min(Math.max(exitAngle, minAngle), Math.PI - minAngle);
-			game.ball.direction = [Math.cos(exitAngle), Math.sin(exitAngle), 0];
-			game.collisionsCounter += 1;
-			if (game.checkMultipleCollisions) {
-				debugLog("multiple collsion with bar detected");
-				game.bar.letGo = false;
-				game.collisionsCounter -= 1;
-				var r = game.ball.radius;
-				if(game.ball.center[0] < game.bar.center[0]) game.ball.center[0] = game.bar.center[0] - game.bar.dimensions[0] - r
-				else game.ball.center[0] = game.bar.center[0] + game.bar.dimensions[0] + r
-				// never push the ball through a side wall
-				game.ball.center[0] = Math.min(Math.max(game.ball.center[0], -1 + r), 1 - r);
-				// move it out along its (upward) direction; the test has no side effects
-				ball0 = game.ball.center[0] + game.ball.direction[0] * velocityBall;
-				ball1 = game.ball.center[1] + game.ball.direction[1] * velocityBall;
-				for (let tries = 0; tries < 100 && game.overlaps(ball0,ball1,game.bar); tries++){
-					var increment = scalarVector(velocityBall,game.ball.direction);
-					game.ball.center[0] = game.ball.center[0] + increment[0] ;
-					game.ball.center[1] = game.ball.center[1] + increment[1] ;
-					ball0 = game.ball.center[0] + game.ball.direction[0] * velocityBall;
-					ball1 = game.ball.center[1] + game.ball.direction[1] * velocityBall;
-				}
-			}
-			game.checkMultipleCollisions = true;
-		}
-		else {
-			game.bar.letGo = true;
-			game.checkMultipleCollisions = false;
-			for (let i = 0; i < game.sponde.length; i++) game.collisionsCounter += game.collision(ball0,ball1,game.sponde[i]);
-			// every block touched in this step breaks; the ball bounces once,
-			// on the average of their surfaces (no double bounce on a corner)
-			var hitNormal = [0, 0, 0];
-			var hits = 0;
-			for (let i = game.block.length - 1; i >= 0; i--) {
-				var n = game.contactNormal(ball0,ball1,game.block[i]);
-				if (n === null) continue;
-				hitNormal = [hitNormal[0] + n[0], hitNormal[1] + n[1], 0];
-				hits++;
-				if (game.block[i].hasPowerUp){
-					game.preparePowerUp(game.block[i].powerUpType, game.block[i].center, game.block[i].dimensions);
-				}
-				game.block.splice(i, 1);
-				game.updateScore();
-			}
-			if (hits > 0) {
-				game.kickArena(game.ball.direction, Math.min(hits, 2));
-				game.collisionsCounter = 0;
-				if (Math.hypot(hitNormal[0], hitNormal[1]) < 1e-6) hitNormal = game.ball.direction.slice();
-				game.reflect(normalizeVector(hitNormal));
-			}
-		}
-		var increment = scalarVector(velocityBall,game.ball.direction);
-
-		game.ball.center[0] = game.ball.center[0] + increment[0] ;
-		game.ball.center[1] = game.ball.center[1] + increment[1] ;
 		game.playTime += SIM_STEP;
 		game.stepEffects();
 		if (++game.trailTick % 2 === 0) {
@@ -724,61 +736,15 @@ class Arkanoid {
 		}
 	}
 	
-	// direction from the ball towards the surface it touches, or null if there is no contact
-	contactNormal(ball0,ball1,obj) {
-		var xaxis = Math.abs(ball0 - obj.center[0]) - obj.dimensions[0];
-		var yaxis = Math.abs(ball1 - obj.center[1]) - obj.dimensions[1];
-		if (xaxis > game.ball.radius || yaxis > game.ball.radius) return null;
-		if(obj.name.indexOf("Barrier")>0){
-			if(obj.name==="RIGHT Barrier") return [1, 0, 0];
-			if(obj.name==="LEFT Barrier") return [-1, 0, 0];
-			return [0, 1, 0];
-		}
-		// closest point of the box to the centre of the ball
-		var x = Math.max(obj.min[0], Math.min(ball0, obj.max[0]));
-		var y = Math.max(obj.min[1], Math.min(ball1, obj.max[1]));
-		var distance = Math.sqrt((x - ball0) ** 2 + (y - ball1) ** 2);
-		if (distance >= game.ball.radius) return null;
-		// centre already inside the box: treat the surface as straight ahead
-		if (distance === 0) return normalizeVector(game.ball.direction);
-		return normalizeVector([x - ball0, y - ball1, 0]);
-	}
-
-	overlaps(ball0,ball1,obj) {
-		return game.contactNormal(ball0,ball1,obj) !== null;
-	}
-
-	// bounce on a surface, only if the ball is moving towards it
-	reflect(bounce) {
-		if (dotProductVector(bounce, game.ball.direction) <= 0) return false;
-		//applying small randomization to the bounce components to avoid loops between ball and barriers,
-		//without changing the sign of any component
-		bounce = bounce.slice();
-		bounce[0] += (bounce[0] >= 0 ? 1 : -1) * Math.random() * 0.03;
-		bounce[1] += (bounce[1] >= 0 ? 1 : -1) * Math.random() * 0.03;
-		bounce = normalizeVector(bounce);
-		debugLog("Ball entry direction: " + game.ball.direction, "Bounce: " + bounce);
-		game.ball.direction = normalizeVector(
-			subVector(game.ball.direction,
-			scalarVector(2 * dotProductVector(bounce, game.ball.direction), bounce)));
-		debugLog("Ball exit direction: " + game.ball.direction);
-		return true;
-	}
-
-	// returns 1 on contact (bouncing if the ball moves towards the object)
-	collision(ball0,ball1,obj) {
-		var n = game.contactNormal(ball0,ball1,obj);
-		if (n === null) return 0;
-		debugLog(obj.name);
-		if(obj.name.indexOf("Barrier")>0){
-			// walls: no random jitter, just send the ball back inside
-			if (n[0] > 0) game.ball.direction[0] = -Math.abs(game.ball.direction[0]);
-			else if (n[0] < 0) game.ball.direction[0] = Math.abs(game.ball.direction[0]);
-			else game.ball.direction[1] = -Math.abs(game.ball.direction[1]);
-			return 1;
-		}
-		game.reflect(n);
-		return 1;
+	// inner faces of the three walls, from their collision boxes
+	wallPlanes() {
+		var w = {};
+		this.sponde.forEach(function (s) {
+			if (s.name === "LEFT Barrier") w.left = s.center[0] + s.dimensions[0];
+			else if (s.name === "RIGHT Barrier") w.right = s.center[0] - s.dimensions[0];
+			else w.top = s.center[1] - s.dimensions[1];
+		});
+		return w;
 	}
 
 	powerUpCollision(powerUp){
@@ -798,9 +764,8 @@ class Arkanoid {
 	
 	//function to add a power-up to the list of power-up to be renderized
 	preparePowerUp(powerUpType, blockCenter, dimensions){
-		const shrk = 0.4; //shrinking factor to be applied to the scaling factors of the block
-		// in order to represent the powerup as a shrunken block
-		dimensions = scalarVector(shrk,dimensions);
+		// own size, independent of the block it came from
+		dimensions = POWERUP_SIZE.slice();
 		var uniform = {
 			u_color: this.POWERUPS[powerUpType].color,
 			u_matrix: utils.transposeMatrix(utils.multiplyMatrices(
@@ -1019,7 +984,9 @@ class Arkanoid {
 		$(".ui-score").text("Score: " + this.score);
 
 		//check win condition
-		if (this.block.length === 0) {
+		if (this.block.length === 0 && this.levelIndex < Levels.LEVELS.length - 1) {
+			this.startNextLevel();
+		} else if (this.block.length === 0) {
 			var gameDuration = Math.max(this.playTime, 1);
 			var finalScore= this.score + Math.round(250 * this.totalBlocks / gameDuration);
 			game.changeState("Won");

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="A 3D paddle-and-bricks game in WebGL, built for the Computer Graphics course at Politecnico di Milano.">
+    <link href="img/icon.png" rel="icon" type="image/png">
+    <title>Arkanoid · about the project</title>
+    <style>
+        :root { --bg: #0b0818; --panel: #140f2a; --ink: #e8e6ff; --muted: #a7a3c9; --accent: #4fe3ff; --accent2: #ff4fc3; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: radial-gradient(ellipse at top, #241449 0%, var(--bg) 60%); color: var(--ink);
+            font: 17px/1.6 "Segoe UI", "Trebuchet MS", system-ui, sans-serif; }
+        main { max-width: 920px; margin: 0 auto; padding: 48px 20px 64px; }
+        h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); letter-spacing: .12em; margin: 0; text-transform: uppercase;
+            color: var(--accent); text-shadow: 0 0 18px rgba(79, 227, 255, .55); }
+        .tagline { color: var(--muted); margin: 6px 0 28px; }
+        .shot { width: 100%; border-radius: 14px; border: 1px solid rgba(79, 227, 255, .35);
+            box-shadow: 0 0 40px rgba(255, 79, 195, .18); display: block; }
+        .play { display: inline-block; margin: 28px 0 8px; padding: 14px 40px; border-radius: 999px; font-weight: 700;
+            letter-spacing: .2em; text-transform: uppercase; text-decoration: none; color: var(--bg);
+            background: var(--accent); box-shadow: 0 0 24px rgba(79, 227, 255, .6); }
+        .play:hover, .play:focus { background: #fff; }
+        h2 { color: var(--accent2); letter-spacing: .1em; text-transform: uppercase; font-size: 1.05rem; margin: 40px 0 12px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .card { background: var(--panel); border: 1px solid rgba(79, 227, 255, .18); border-radius: 12px; padding: 16px 18px; }
+        .card h3 { margin: 0 0 8px; font-size: 1rem; color: var(--accent); }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+        td:first-child { color: var(--accent2); white-space: nowrap; padding-right: 14px; }
+        kbd { font-family: inherit; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18);
+            border-radius: 5px; padding: 0 6px; }
+        p, li { color: var(--ink); }
+        ul { padding-left: 20px; margin: 0; }
+        footer { margin-top: 48px; color: var(--muted); font-size: .9rem; }
+        a { color: var(--accent); }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Arkanoid</h1>
+    <p class="tagline">A 3D paddle-and-bricks game written from scratch in WebGL 2.</p>
+
+    <a href="index.html"><img class="shot" src="img/screenshot.jpg" width="1000" height="760"
+        alt="The game: a glowing ball heading for neon bricks, two power-up capsules falling towards the paddle."></a>
+    <a class="play" href="index.html">Play</a>
+
+    <h2>Controls</h2>
+    <div class="grid">
+        <div class="card">
+            <h3>Keyboard</h3>
+            <table>
+                <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>move the paddle</td></tr>
+                <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>aim before the launch</td></tr>
+                <tr><td><kbd>Space</kbd></td><td>launch the ball</td></tr>
+                <tr><td><kbd>Esc</kbd></td><td>menu: pause, themes, restart</td></tr>
+                <tr><td><kbd>?</kbd> <kbd>H</kbd></td><td>help and the full key list</td></tr>
+                <tr><td><kbd>L</kbd></td><td>lab mode</td></tr>
+                <tr><td>letters</td><td>camera, lights and themes (lowercase increases, Shift decreases)</td></tr>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Touch</h3>
+            <table>
+                <tr><td>drag</td><td>the paddle follows your finger</td></tr>
+                <tr><td>drag at the top</td><td>aim before the launch</td></tr>
+                <tr><td>tap</td><td>launch the ball</td></tr>
+                <tr><td>sliders icon</td><td>camera, lights, lab mode, scene graph</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <h2>About the project</h2>
+    <p>Arkanoid started in 2021 as the project for the Computer Graphics course at Politecnico di Milano,
+        and was later reworked. Everything is drawn with plain WebGL 2 and a small helper library: no game engine.</p>
+    <div class="grid">
+        <div class="card"><h3>Scene graph</h3>
+            <p>Every object is a node with a local transform; its world matrix is the parent's world matrix
+                times its own. The arena tilts on strong hits by moving a single root node.</p></div>
+        <div class="card"><h3>Lab mode</h3>
+            <p>Press <kbd>L</kbd> to see the view, projection and view&times;projection matrices live, the world axes,
+                the light direction, and the scene graph tree with the local and world matrix of any node.</p></div>
+        <div class="card"><h3>Swept collisions</h3>
+            <p>The ball finds its first time of impact along each step, so it never tunnels through a brick.
+                The physics is a pure module covered by Node tests.</p></div>
+        <div class="card"><h3>Themes and lighting</h3>
+            <p>Five colour themes, a directional light with a day and night cycle on the background,
+                an arena lamp, normal maps and emissive neon.</p></div>
+    </div>
+
+    <footer>
+        Six hand-made levels, timed power-ups (green helps, red hinders), mobile controls.
+        &middot; <a href="https://github.com/LucaGenoni/Arkanoid">Source on GitHub</a>
+    </footer>
+</main>
+</body>
+</html>
