@@ -57,6 +57,7 @@ class Arkanoid {
 		this.held = { left: false, right: false, up: false, down: false };
 		// field x the finger asks the bar to reach (null: no touch), see lib/touch.js
 		this.touchBarX = null;
+		this.touchSteer = null;
 
 		this.powerUpVelocity = 0.005;
 
@@ -495,6 +496,11 @@ class Arkanoid {
 	// touch: the bar chases the finger at the keyboard speed at most,
 	// slowing down on the last step so it stops exactly under the finger
 	applyTouch() {
+		// hold mode: the finger gives the speed directly (-1..1)
+		if (game.touchSteer !== null && game.touchSteer !== undefined) {
+			game.bar.move = game.touchSteer;
+			return;
+		}
 		if (game.touchBarX === null) return;
 		var step = game.velocityBar * STEP_SCALE;
 		var m = (game.touchBarX - game.bar.center[0]) / step;

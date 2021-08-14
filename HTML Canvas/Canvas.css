@@ -430,6 +430,66 @@ body.advanced #lights-container {
     border-radius: 3px;
 }
 
+/* menu: one column from the top, scrolling when it does not fit
+   (the old 40% offset of .menu-text pushed Resume under the pickers) */
+#menu {
+    overflow-y: auto;
+    padding-top: 8vh;
+    padding-bottom: 4vh;
+}
+
+#menu .menu-text {
+    top: auto;
+}
+
+/* touch controls picker in the menu: only on touch devices */
+#touch-picker {
+    display: none;
+}
+
+body.touch #touch-picker {
+    display: block;
+}
+
+#touch-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.touch-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 44px;
+    max-width: 11rem;
+    padding: 0.5rem 0.7rem;
+    background: transparent;
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    border-radius: 6px;
+    color: var(--ink);
+    font-family: var(--ui-font);
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.touch-option span {
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    opacity: 0.75;
+}
+
+.touch-option.active {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5);
+}
+
 /* keys legend (? or H), generated from lib/controls.js */
 #legend {
     display: none;

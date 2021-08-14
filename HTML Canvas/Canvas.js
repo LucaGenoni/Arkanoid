@@ -24,6 +24,9 @@ $(document).ready(function(){
         $("#theme-list").append(btn);
     });
 
+    // the game is created before the HUD exists in the page: write the level line now
+    game.showLevel();
+
     $("#advanced-menu").click(function(){
         $("body").toggleClass("advanced");
         $(this).text($("body").hasClass("advanced") ? "Hide advanced options" : "Advanced options");

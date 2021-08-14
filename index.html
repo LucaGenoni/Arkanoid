@@ -6,26 +6,26 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=12">
+    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=14">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     <script>var ASSET_BASE = "HTML Canvas/";</script>
     <script src="lib/m4.js"></script>
     <script src="lib/twgl-full.min4.js"></script>
-    <script src="lib/utils.js?v=12"></script>
-    <script src="lib/themes.js?v=12"></script>
-    <script src="lib/scenegraph.js?v=12"></script>
-    <script src="lib/setup.js?v=12"></script>
-    <script src="lib/ourUtils.js?v=12"></script>
-    <script src="lib/physics.js?v=12"></script>
-    <script src="lib/levels.js?v=12"></script>
-    <script src="gameModel.js?v=12"></script>
-    <script src="HTML Canvas/Canvas.js?v=12"></script>
-    <script src="lib/spaces.js?v=12"></script>
-    <script src="lib/lab.js?v=12"></script>
-    <script src="lib/controls.js?v=12"></script>
-    <script src="lib/input.js?v=12"></script>
+    <script src="lib/utils.js?v=14"></script>
+    <script src="lib/themes.js?v=14"></script>
+    <script src="lib/scenegraph.js?v=14"></script>
+    <script src="lib/setup.js?v=14"></script>
+    <script src="lib/ourUtils.js?v=14"></script>
+    <script src="lib/physics.js?v=14"></script>
+    <script src="lib/levels.js?v=14"></script>
+    <script src="gameModel.js?v=14"></script>
+    <script src="HTML Canvas/Canvas.js?v=14"></script>
+    <script src="lib/spaces.js?v=14"></script>
+    <script src="lib/lab.js?v=14"></script>
+    <script src="lib/controls.js?v=14"></script>
+    <script src="lib/input.js?v=14"></script>
     
     <link href="img/icon.png" rel="icon" type="image/png">
 
@@ -172,6 +172,13 @@
                     <p class="menu-text menu-small">Theme</p>
                     <div id="theme-list"></div>
                 </div>
+                <div id="touch-picker">
+                    <p class="menu-text menu-small">Touch controls</p>
+                    <div id="touch-list">
+                        <button type="button" class="touch-option" data-mode="follow">Follow finger<span>drag, the bar goes under your finger</span></button>
+                        <button type="button" class="touch-option" data-mode="hold">Hold to steer<span>hold left or right of the centre; farther is faster</span></button>
+                    </div>
+                </div>
                 <p class="menu-text menu-small"><a id="advanced-menu" href="#">Advanced options</a></p>
                 <p class="menu-text menu-small"><a id="about-link" href="about.html">About this project</a></p>
             </div>
@@ -199,8 +206,8 @@
             </div>
     </div>
     <!-- these need the canvas, the game and the body: loaded last -->
-    <script src="lib/touch.js?v=12"></script>
-    <script src="lib/help.js?v=12"></script>
-    <script src="lib/ctlpanel.js?v=12"></script>
+    <script src="lib/touch.js?v=14"></script>
+    <script src="lib/help.js?v=14"></script>
+    <script src="lib/ctlpanel.js?v=14"></script>
 </body>
 </html>

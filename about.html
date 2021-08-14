@@ -22,7 +22,7 @@
             background: var(--accent); box-shadow: 0 0 24px rgba(79, 227, 255, .6); }
         .play:hover, .play:focus { background: #fff; }
         h2 { color: var(--accent2); letter-spacing: .1em; text-transform: uppercase; font-size: 1.05rem; margin: 40px 0 12px; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
         .card { background: var(--panel); border: 1px solid rgba(79, 227, 255, .18); border-radius: 12px; padding: 16px 18px; }
         .card h3 { margin: 0 0 8px; font-size: 1rem; color: var(--accent); }
         table { width: 100%; border-collapse: collapse; }
@@ -41,7 +41,7 @@
     <h1>Arkanoid</h1>
     <p class="tagline">A 3D paddle-and-bricks game written from scratch in WebGL 2.</p>
 
-    <a href="index.html"><img class="shot" src="img/screenshot.jpg" width="1000" height="760"
+    <a href="index.html"><img class="shot" src="img/screenshot.jpg" width="900" height="760"
         alt="The game: a glowing ball heading for neon bricks, two power-up capsules falling towards the paddle."></a>
     <a class="play" href="index.html">Play</a>
 
@@ -62,9 +62,9 @@
         <div class="card">
             <h3>Touch</h3>
             <table>
-                <tr><td>drag</td><td>the paddle follows your finger</td></tr>
-                <tr><td>drag at the top</td><td>aim before the launch</td></tr>
-                <tr><td>tap</td><td>launch the ball</td></tr>
+                <tr><td>drag</td><td>the paddle follows your finger (default mode)</td></tr>
+                <tr><td>hold</td><td>in "Hold to steer" mode: the paddle moves towards that side, faster the farther from the centre</td></tr>
+                <tr><td>swipe up</td><td>launch the ball; the swipe direction is the launch angle</td></tr>
                 <tr><td>sliders icon</td><td>camera, lights, lab mode, scene graph</td></tr>
             </table>
         </div>
