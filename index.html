@@ -3,29 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=14">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
+    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=30">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     <script>var ASSET_BASE = "HTML Canvas/";</script>
     <script src="lib/m4.js"></script>
     <script src="lib/twgl-full.min4.js"></script>
-    <script src="lib/utils.js?v=14"></script>
-    <script src="lib/themes.js?v=14"></script>
-    <script src="lib/scenegraph.js?v=14"></script>
-    <script src="lib/setup.js?v=14"></script>
-    <script src="lib/ourUtils.js?v=14"></script>
-    <script src="lib/physics.js?v=14"></script>
-    <script src="lib/levels.js?v=14"></script>
-    <script src="gameModel.js?v=14"></script>
-    <script src="HTML Canvas/Canvas.js?v=14"></script>
-    <script src="lib/spaces.js?v=14"></script>
-    <script src="lib/lab.js?v=14"></script>
-    <script src="lib/controls.js?v=14"></script>
-    <script src="lib/input.js?v=14"></script>
+    <script src="lib/utils.js?v=30"></script>
+    <script src="lib/themes.js?v=30"></script>
+    <script src="lib/scenegraph.js?v=30"></script>
+    <script src="lib/fx.js?v=30"></script>
+    <script src="lib/setup.js?v=30"></script>
+    <script src="lib/ourUtils.js?v=30"></script>
+    <script src="lib/physics.js?v=30"></script>
+    <script src="lib/levels.js?v=30"></script>
+    <script src="lib/endless.js?v=30"></script>
+    <script src="lib/rules.js?v=30"></script>
+    <script src="lib/balls.js?v=30"></script>
+    <script src="lib/keys.js?v=30"></script>
+    <script src="lib/powerups.js?v=30"></script>
+    <script src="gameModel.js?v=30"></script>
+    <script src="HTML Canvas/Canvas.js?v=30"></script>
+    <script src="lib/spaces.js?v=30"></script>
+    <script src="lib/lab.js?v=30"></script>
+    <script src="lib/controls.js?v=30"></script>
+    <script src="lib/input.js?v=30"></script>
     
     <link href="img/icon.png" rel="icon" type="image/png">
 
@@ -42,7 +45,9 @@
 
 
                 // levels are in lib/levels.js
-                var game = new Arkanoid(0,0.025,0.05);
+                // ?seed=abc123 opens the endless mode with that seed (lib/endless.js)
+                var urlSeed = Endless.seedFromSearch(location.search);
+                var game = new Arkanoid(0, 0.025, 0.05, urlSeed ? { mode: "endless", seed: urlSeed } : undefined);
                 game.play()
             </script>
             
@@ -54,120 +59,127 @@
                 <span id="lights" class="material-icons">&#xe42e;</span>
             </div>
             
-            <div id="ui-container">
-                <p class="ui-level">Level 1</p>
-                <p class="ui-score">Score: 0</p>
-                <p class="ui-lives">Lives:
-                    <span id="life-1" class="material-icons-outlined">&#xe87d;</span>
-                    <span id="life-2" class="material-icons-outlined">&#xe87d;</span>
-                    <span id="life-3" class="material-icons-outlined">&#xe87d;</span>
-                </p>
+            <div id="hud">
+                <div class="hud-row">
+                    <span class="hud-level" title="Level"></span>
+                    <span class="hud-score" title="Score"></span>
+                    <span class="hud-lives" title="Lives"></span>
+                </div>
+                <div class="hud-row hud-sub">
+                    <span class="hud-blocks" title="Breakable blocks left"></span>
+                    <span class="hud-speed" title="Ball speed"></span>
+                    <span class="hud-record" title="Record"></span>
+                </div>
+                <div class="hud-powerups"></div>
             </div>
-            
+            <div id="message"></div>
+
+            <div id="side-panels">
             <div id="camera-container">
-                <ul id="camera-toolbox" class="list-group">
+                <ul id="camera-toolbox" class="panel-list">
                     
-                    <li class="list-group-item">
-                        <div class="dropdown">
-                            <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                              Camera type
-                            </button>
-                            <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
-                              <a class="dropdown-item btn btn-primary" >Parallel</a>
-                              <a class="dropdown-item btn btn-primary" >Perspective 1</a>
-                              <a class="dropdown-item btn btn-primary" >Perspective 2</a>
-                            </div>
-                          </div>
+                    <li class="panel-item">
+                        <label class="value-title" for="camera-type">Camera type :</label>
+                        <select id="camera-type" class="panel-select">
+                            <option>Parallel</option>
+                            <option>Perspective 1</option>
+                            <option>Perspective 2</option>
+                        </select>
                     </li>
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Camera X :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="camera-x-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
                     
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Camera Y :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="camera-y-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
 
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Camera Z :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="camera-z-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
 
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Fov-Y :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="fovy-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
 
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Elevation :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="elev-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
 
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Angle :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="angle-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
 
-<li class="list-group-item">
+<li class="panel-item">
                         <p class="value-title">n :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="n-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
 
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">f :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="f-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
                 </ul>
-                <a id="camera-button" type="button" class="btn btn-primary">Camera</a>
+                <a id="camera-button" role="button" class="panel-btn">Camera</a>
             </div>
 
             <div id="lights-container">
-                <ul id="lights-toolbox" class="list-group">
+                <ul id="lights-toolbox" class="panel-list">
                     
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Ambient color :</p>
                         <input type="color" id="Ambientcolorpicker" value="#4d4d4d" onchange="
                             var color = hexToRgb(this.value);
                             setup.globalsLight.l_ambient = RgbTo01([color.r,color.g,color.b,255]); setup.sunAuto = false;
                         ">
                     </li>
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Light Dir Color :</p>
                         <input type="color" id="Dircolorpicker" value="#ffffff" onchange="
                             var color = hexToRgb(this.value);
                             setup.globalsLight.l_color = RgbTo01([color.r,color.g,color.b,255]); setup.sunAuto = false;
                         ">
                     </li>
-                    <li class="list-group-item">
+                    <li class="panel-item">
                         <p class="value-title">Light Dir Y :</p>
-                        <a type="button" class="btn btn-primary btn-sm"> < </a>
+                        <a role="button" class="step-btn"> < </a>
                         <span id="l_dir-y-value" class="value-index"> 0 </span>
-                        <a type="button" class="btn btn-primary btn-sm"> > </a>
+                        <a role="button" class="step-btn"> > </a>
                     </li>
                 </ul>
-                <a id="lights-button" type="button" class="btn btn-primary">Lights</a>
+                <a id="lights-button" role="button" class="panel-btn">Lights</a>
+            </div>
             </div>
 
-            <div id="menu" class="container-fluid">
+            <div id="menu" class="screen">
                 <p class="menu-text"><a id="resume" href="#">Resume</a></p>
-                <p class="menu-text"><a id="quit-menu" href="#">Quit</a></p>
+                <p class="menu-text"><a id="quit-menu" href="#">New game</a></p>
+                <div id="mode-picker">
+                    <p class="menu-text menu-small">Mode for the next game</p>
+                    <div class="mode-box"></div>
+                </div>
                 <div id="theme-picker">
                     <p class="menu-text menu-small">Theme</p>
                     <div id="theme-list"></div>
@@ -179,35 +191,29 @@
                         <button type="button" class="touch-option" data-mode="hold">Hold to steer<span>hold left or right of the centre; farther is faster</span></button>
                     </div>
                 </div>
+                <div id="keys-picker">
+                    <p class="menu-text menu-small">Keys</p>
+                    <div id="keys-list"></div>
+                    <p id="keys-note"></p>
+                    <button type="button" id="keys-reset" class="touch-option">Reset keys</button>
+                </div>
                 <p class="menu-text menu-small"><a id="advanced-menu" href="#">Advanced options</a></p>
                 <p class="menu-text menu-small"><a id="about-link" href="about.html">About this project</a></p>
             </div>
 
-            <div id="hint">&larr; &rarr; move &middot; &uarr; &darr; aim &middot; Space launch &middot; ? help &middot; H keys &middot; L lab &middot; Esc menu</div>
+            <div id="hint"></div>
 
             <div id="legend"></div>
             <div id="lab-panel"></div>
             <div id="lab-labels"></div>
             
-            <div id="victory-screen" class="container-fluid">
-                <h1 class="result-msg">Congratulations: you won!</h1>
-                <p id="victory-score" class="menu-text">Your score</p>
-                <p class="menu-text"><a class="restart-game" href="#">Play again</a></p>
-            </div>
-
-            <div id="lost-screen" class="container-fluid">
-                <h1 class="result-msg">You lost</h1>
-                <p class="menu-text"><a class="restart-game" href="#">Play again</a></p>
-            </div>
-            
-            <div id="lost-screen-schifo" class="container-fluid">
-                <h1 class="result-msg">You lost!<br>Fai schifo <br>(っ＾▿＾)💨</h1>
-                <p class="menu-text"><a class="restart-game" href="#">Play again</a></p>
-            </div>
+            <div id="end-screen" class="screen"></div>
     </div>
     <!-- these need the canvas, the game and the body: loaded last -->
-    <script src="lib/touch.js?v=14"></script>
-    <script src="lib/help.js?v=14"></script>
-    <script src="lib/ctlpanel.js?v=14"></script>
+    <script src="lib/touch.js?v=30"></script>
+    <script src="lib/help.js?v=30"></script>
+    <script src="lib/hud.js?v=30"></script>
+    <script src="lib/screens.js?v=30"></script>
+    <script src="lib/ctlpanel.js?v=30"></script>
 </body>
 </html>

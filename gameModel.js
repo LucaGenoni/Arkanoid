@@ -7,13 +7,18 @@ const MAX_FRAME_TIME = 0.1;
 const DAY_LENGTH = 60;
 // single pending animation frame shared by every game instance
 var arkanoidFrame = null;
-// power-up effects last this many seconds of play
-const POWERUP_SECONDS = 12;
+// most balls in play at once (multiball stops splitting here), the angle between the balls it makes
+// (degrees), seconds a caught ball waits on the bar before it is relaunched, most lives you can hold
+const MAX_BALLS = 12;
+const SPLIT_ANGLE = 20;
+const CATCH_SECONDS = 3;
+const MAX_LIVES = 5;
 // drawn half height of the blocks: low slabs, so their front faces do not dominate
 const BLOCK_HEIGHT = 0.045;
 // the gap between blocks is part of the level grid: Levels.GRID.gap in lib/levels.js
-// falling power-up capsule, half extents: its own size, whatever block it came from
-const POWERUP_SIZE = [0.055, 0.026, 0.026];
+// falling power-up: a cube, half extent on every axis, its own size whatever block it came from
+const POWERUP_HALF = 0.033;
+const POWERUP_SIZE = [POWERUP_HALF, POWERUP_HALF, POWERUP_HALF];
 // new level: the formation comes down from this high in this many seconds
 const TRANSITION_TIME = 1.0;
 const TRANSITION_DROP = 1.4;
@@ -30,6 +35,12 @@ const SHAKE_SIZE = 0.025;    // field units
 const TRAIL_LENGTH = 12;
 // how fast the bar changes width (world units per second): about 0.2 s for a power-up
 const BAR_RESIZE_SPEED = 1.2;
+// effects: particles per broken block and their speed (field units per second), sparks on the
+// bar, how fast the bar flash dies (per second), and how many sparks a 3-hit block gives per hit
+const BREAK_PARTICLES = 22;
+const BREAK_SPEED = 0.6;
+const BAR_SPARKS = 7;
+const BAR_FLASH_DECAY = 4.5;
 // set to true to log collisions and corrections
 var DEBUG = false;
 function debugLog() {
@@ -37,22 +48,44 @@ function debugLog() {
 }
 
 class Arkanoid {
-	constructor(levelIndex,velocityBall,velocityBar) {
+	// opts (optional): { mode: "endless", seed } for the endless mode (lib/endless.js); campaign otherwise
+	constructor(levelIndex,velocityBall,velocityBar,opts) {
 		console.log("Preparing the game...");
+		this.mode = opts && opts.mode === "endless" ? "endless" : "campaign";
+		this.seed = this.mode === "endless" ? (Endless.normalizeSeed(opts.seed) || Endless.randomSeed()) : "";
 		this.velocityBall = velocityBall ? velocityBall:0.025;
 		this.velocityBar = velocityBar ? velocityBar:0.05;
 		this.previousState = "Pause";
 		this.state = "Starting";
-		this.ballAngle = 90;
+		// random launch angle, never exactly vertical (Rules.launchAngle)
+		this.ballAngle = Rules.launchAngle();
+		// ball speed progression: blocks broken in this life and level, and the factor they give
+		this.breaks = 0;
+		this.speedFactor = 1;
 
 		this.totalBlocks = 0;
 		this.score = 0;
+		// best score saved in localStorage, shown on the end screens
+		this.recordDepth = 0;
+		this.record = this.loadRecord();
 		this.lives = 3;
 		this.pity = 0;
 		// seconds spent in "Playing": pauses and the aiming phase do not count
 		this.playTime = 0;
-		// running power-up effects: parameter -> simulation steps left
-		this.effects = {};
+		// running power-up effects, recomputed into parameters by refreshParams (lib/powerups.js)
+		this.mods = Powerups.createModifiers();
+		// event listeners, see on()
+		this.listeners = {};
+		// power-ups collected in this game, by id
+		this.collected = {};
+		// blocks broken in this game, for the end screen
+		this.blocksBroken = 0;
+		this.on("barHit", function (e) { game.tryCatch(e.ball); game.onBarHit(e); });
+		this.on("blockBroken", function (e) { Fx.burst(setup.particles, e.x, e.y, e.color, BREAK_PARTICLES, BREAK_SPEED); });
+		// effects: bar flash (1 right after a hit, then dying), debris of the old level, clock of the effects
+		this.barFlash = 0;
+		this.debris = [];
+		this.fxTime = null;
 		// keys held down, so releasing one direction keeps the other
 		this.held = { left: false, right: false, up: false, down: false };
 		// field x the finger asks the bar to reach (null: no touch), see lib/touch.js
@@ -60,6 +93,8 @@ class Arkanoid {
 		this.touchSteer = null;
 
 		this.powerUpVelocity = 0.005;
+		// seconds left on the timer shared by the caught balls, null when none is held (lib/balls.js)
+		this.catchTime = null;
 
 	
 		// CREATE SHADERS
@@ -99,7 +134,7 @@ class Arkanoid {
 		this.baseBarWidth = dimensions[0];
 		this.baseBarY = coordinate[1];
 		this.barTargetWidth = dimensions[0];
-		this.trail = [];
+		// every ball keeps its own trail (ball.trail); one counter samples them all
 		this.trailTick = 0;
 
 		// what is drawn of the bar: a body that stretches, a glowing stripe on it and two
@@ -114,6 +149,10 @@ class Arkanoid {
 			}, setup.shaders.lightTextureNormal, geometry);
 			o.updateLocal = function () { this.uniforms.u_world = this.node.getWorld(); };
 			o.colorRole = role;
+			// the flash adds white-ish light through a flat glow texture
+			o.baseEmissive = emissive;
+			o.uniforms.u_glowTexture = { texture: setup.textures.white, sampler: setup.samplers.nearest };
+			o.uniforms.u_glow = 0;
 			return o;
 		};
 		this.barParts = [
@@ -212,8 +251,12 @@ class Arkanoid {
 		newObj.radius = dimensions;
 		newObj.direction = [Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0];
 		newObj.updateLocal = function() {
-			this.uniforms.u_world = game.scene.ballMesh.getWorld();
+			this.uniforms.u_world = this.meshNode.getWorld();
 		};
+		// every ball in play. All balls are equal; this.ball is only an alias of one of them, used for the
+		// aim before the launch (nothing visual or rule-related depends on which ball it is)
+		newObj.trail = [];
+		this.balls = [newObj];
 		this.ball = newObj;
 
 
@@ -245,9 +288,9 @@ class Arkanoid {
 		this.formationOffset = 0;
 		this.block = [];
 		this.powerup = [];
-		this.createBlocks(Levels.LEVELS[this.levelIndex]);
+		this.createBlocks(this.levelFor(this.levelIndex));
 		this.showLevel();
-		this.totalBlocks = this.block.length;
+		this.totalBlocks = Rules.breakableCount(this.block);
 		// create attributes for collision detection
 		this.updateSpigoliObject(this.bar);
 		for (x = 0; x < this.block.length; x++) this.updateSpigoliObject(this.block[x]);
@@ -276,14 +319,30 @@ class Arkanoid {
 				u_glow: 0.6,
 			};
 			var b = setup.newObject("Block " + self.block.length, [cell.cx, cell.cy, 0], dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube);
-			b.hasPowerUp = self.willHavePowerUp();
 			b.typeBlock = cell.typeBlock;
 			b.row = cell.colourRow;
 			b.hits = cell.hits;
-			b.powerUpType = Math.floor(4 * Math.random()) + 1; //identifies the upgrade (possible values: 1, 2, 3, 4)
+			b.maxHits = cell.hits;
+			// indestructible blocks never drop anything and do not use up the drop chance
+			b.hasPowerUp = cell.hits === Infinity ? false : self.willHavePowerUp();
+			b.powerUpId = Powerups.pick();   // what it drops, a catalog id
 			self.updateSpigoliObject(b);
+			self.applyBlockLook(b);
 			self.block.push(b);
 		});
+	}
+
+	// colour and neon strength of a block from the hits it has left (Rules.blockLook).
+	// Indestructible blocks are a dark steel grey that no theme changes.
+	applyBlockLook(b) {
+		var look = Rules.blockLook(b.hits, b.maxHits);
+		var base = look.metal ? [0.3, 0.32, 0.36, 1] : Arkanoid.blockColor(b.typeBlock, b.row);
+		b.uniforms.u_color = [base[0] * look.tint, base[1] * look.tint, base[2] * look.tint, base[3]];
+		b.uniforms.u_glowColor = [
+			base[0] + (1 - base[0]) * look.rim, base[1] + (1 - base[1]) * look.rim,
+			base[2] + (1 - base[2]) * look.rim, base[3]];
+		b.uniforms.u_glow = look.glow;
+		b.uniforms.u_emissive = look.metal ? 0.12 : 0;
 	}
 
 	// one scene graph node per block, below the formation
@@ -297,30 +356,67 @@ class Arkanoid {
 		});
 	}
 
+	// a new random launch angle, and the ball aimed that way
+	aimRandomly() {
+		this.ballAngle = Rules.launchAngle();
+		this.ball.direction = normalizeVector([Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0]);
+	}
+
+	// the speed progression starts again (new life, new level)
+	resetProgression() {
+		this.breaks = 0;
+		this.speedFactor = 1;
+	}
+
+	// the interface (lib/hud.js) reads the level from levelIndex; a new level also tells the listeners
 	showLevel() {
-		var lv = Levels.LEVELS[this.levelIndex];
-		$(".ui-level").text("Level " + (this.levelIndex + 1) + "/" + Levels.LEVELS.length + " · " + lv.name);
+		setup.setLevel(this.levelIndex);
+		this.emit("levelStart", { index: this.levelIndex, name: this.levelFor(this.levelIndex).name });
+	}
+
+	isEndless() { return this.mode === "endless"; }
+
+	// the level at an index: a hand-made one, or the generated one at that depth (depth = index + 1)
+	levelFor(index) {
+		return this.isEndless() ? Endless.generateLevel(this.seed, index + 1) : Levels.LEVELS[index];
 	}
 
 	// cleared a level that is not the last: keep score and lives, bring the next one down
 	startNextLevel() {
 		this.levelIndex += 1;
 		this.powerup = [];
-		this.effects = {};
-		this.velocityBall = this.baseVelocityBall;
-		this.setBarWidth(this.baseBarWidth, true);
-		this.trail.length = 0;
-		this.ballAngle = 90;
+		this.resetEffects();
+		this.resetProgression();
 		this.ball.center = [this.bar.center[0], this.bar.center[1] + this.ball.radius + this.bar.dimensions[1]];
-		this.ball.direction = [0, 1, 0];
+		this.aimRandomly();
 		this.arrow.updateLocal();
-		this.createBlocks(Levels.LEVELS[this.levelIndex]);
-		this.totalBlocks += this.block.length;
+		// indestructible blocks of the cleared level are still here: the new formation replaces them
+		this.dropOldBlocks();
+		this.block = [];
+		this.createBlocks(this.levelFor(this.levelIndex));
+		this.totalBlocks += Rules.breakableCount(this.block);
 		this.addBlockNodes();
 		this.transitionTime = 0;
 		this.formationOffset = TRANSITION_DROP;
 		this.showLevel();
 		this.changeState("Transition");
+	}
+
+	// the blocks left from the cleared level (the indestructible ones) fall and fade
+	dropOldBlocks() {
+		var self = this;
+		this.block.forEach(function (b) {
+			var d = Fx.makeDebris(b.center[0], b.center[1]);
+			d.block = b;
+			d.node = new Node("Debris");
+			self.debris.push(d);
+		});
+	}
+
+	// the bar was hit: a flash on it and a few sparks where the ball touched
+	onBarHit(e) {
+		this.barFlash = 1;
+		Fx.burst(setup.particles, e.x, this.bar.center[1] + this.bar.dimensions[1], hexRgb(currentTheme().bar.stripe), BAR_SPARKS, 0.35);
 	}
 
 	// the new formation comes down; the bar can already move and aim
@@ -387,14 +483,14 @@ class Arkanoid {
 		});
 		sc.field = sc.root.add(new Node("Field"));
 		sc.formation = sc.field.add(new Node("Formation"));
+		sc.debris = sc.field.add(new Node("Debris"));
 		sc.powerups = sc.field.add(new Node("Power-ups"));
 		sc.bar = sc.field.add(new Node("Bar"));
 		this.barParts.forEach(function (p) { p.node = sc.bar.add(new Node(p.name)); });
-		sc.ball = sc.field.add(new Node("Ball"));
-		sc.ballMesh = sc.ball.add(new Node("Ball mesh"));
-		sc.halo = sc.ball.add(new Node("Halo"));
-		// the trail points are stored in field space: this node undoes the ball offset
-		sc.trail = sc.ball.add(new Node("Trail"));
+		sc.balls = sc.field.add(new Node("Balls"));
+		this.attachBallNodes(this.ball);
+		// the trail points are stored in field space
+		sc.trail = sc.field.add(new Node("Trail"));
 		this.scene = sc;
 		this.addBlockNodes();
 		this.syncScene();
@@ -414,7 +510,7 @@ class Arkanoid {
 
 	// copies the game state (bar, ball, power-ups, surviving blocks) into the graph
 	syncScene() {
-		var sc = this.scene, bar = this.bar, ball = this.ball, fx = this.fx;
+		var sc = this.scene, bar = this.bar, fx = this.fx;
 		sc.root.setT(fx.offX, fx.offY, 0).setR(fx.tiltX, fx.tiltY, 0);
 		sc.formation.setT(0, this.formationOffset, 0)
 			.setChildren(this.block.map(function (b) { return b.node; }));
@@ -426,9 +522,11 @@ class Arkanoid {
 		parts[1].node.setS(inner, h * 0.3, d * 1.08);
 		parts[2].node.setT(-inner, 0, 0).setS(h, h, d);
 		parts[3].node.setT(inner, 0, 0).setR(0, 0, 180).setS(h, h, d);
-		sc.ball.setT(ball.center[0], ball.center[1], 0);
-		sc.ballMesh.setS(ball.radius, ball.radius, ball.radius);
-		sc.trail.setT(-ball.center[0], -ball.center[1], 0);
+		this.balls.forEach(function (b) {
+			b.node.setT(b.center[0], b.center[1], 0);
+			b.meshNode.setS(b.radius, b.radius, b.radius);
+		});
+		sc.balls.setChildren(this.balls.map(function (b) { return b.node; }));
 		// power-ups spin while falling
 		var now = performance.now() / 1000;
 		this.powerup.forEach(function (p) {
@@ -437,56 +535,75 @@ class Arkanoid {
 				.setS(p.dimensions[0], p.dimensions[1], p.dimensions[2]);
 		});
 		sc.powerups.setChildren(this.powerup.map(function (p) { return p.node; }));
+		this.debris.forEach(function (d) {
+			d.node.setT(d.x, d.y, d.z).setR(d.rx, d.ry, d.rz).setS(d.block.dimensions[0], d.block.dimensions[1], BLOCK_HEIGHT);
+		});
+		sc.debris.setChildren(this.debris.map(function (d) { return d.node; }));
+	}
+
+	// advances the effects by the real time since the last frame (they do not need the fixed step)
+	stepEffects() {
+		var now = performance.now() / 1000;
+		var dt = this.fxTime === null ? 0 : Math.min(now - this.fxTime, 0.05);
+		this.fxTime = now;
+		Fx.step(setup.particles, dt);
+		this.barFlash = Math.max(0, this.barFlash - BAR_FLASH_DECAY * dt);
+		this.debris = this.debris.filter(function (d) { return Fx.stepDebris(d, dt); });
+		if (setup.stepBackdrop(dt)) { lightCtl.apply(); setup.updateDayNight(); }
 	}
 
 	
-	 keyDown(e) {
-		switch (e.code) {
-			// starting position bar to right
-			case "Escape":
-				if (!game.isOver()) game.changeState("Pause");
+	// keys come from the saved mapping (lib/keys.js): the action is what the code is bound to
+	keyDown(e) {
+		switch (Keys.actionNow(e.code)) {
+			case "menu":
+				// the one way in: the menu opens and the game pauses together (HTML Canvas/Canvas.js)
+				if (!game.isOver()) openMenu();
 				break;
 			// position bar
-			case "ArrowLeft":
+			case "left":
 				game.held.left = true;
 				break;
-			case "ArrowRight":
+			case "right":
 				game.held.right = true;
 				break;
 			// starting direction ball + counter-clockwise, - clockwise
-			case "ArrowUp":
+			case "up":
 				game.held.up = true;
 				break;
-			case "ArrowDown":
+			case "down":
 				game.held.down = true;
 				break;
 			// start game
-			case "Space":
-				if (game.state === "Starting") game.changeState("Playing")
+			case "launch":
+				// holding the key must not release a ball that was just caught
+				if (e.repeat) break;
+				if (game.state === "Starting") game.changeState("Playing");
+				else if (game.state === "Playing") game.releaseCaught();
 				break;
-        }
+		}
 		game.updateMoves();
 	}
-    keyUp(e) {
-		switch (e.code) {
-			// position bar 
-			case "ArrowLeft":
+
+	keyUp(e) {
+		switch (Keys.actionNow(e.code)) {
+			case "left":
 				this.held.left = false;
 				break;
-			case "ArrowRight":
+			case "right":
 				this.held.right = false;
 				break;
-			case "ArrowUp":
+			case "up":
 				this.held.up = false;
 				break;
-			case "ArrowDown":
+			case "down":
 				this.held.down = false;
 				break;
 			default:
 				break;
-        }
+		}
 		this.updateMoves();
-    }
+	}
 
 	updateMoves() {
 		this.bar.move = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
@@ -522,7 +639,7 @@ class Arkanoid {
 		this.previousState = this.state;
 		this.state = newState;
 		// the controls hint is shown only while aiming
-		$("#hint").toggle(newState === "Starting");
+		$("#hint").toggle(newState === "Starting" && !(typeof help !== "undefined" && help.isTouch));
 	}
 	
 	pause(){
@@ -606,7 +723,7 @@ class Arkanoid {
 		game.stepArena();
 		game.stepBarWidth();
 		game.applyTouch();
-		game.trail.length = 0;
+		game.balls.forEach(function (b) { b.trail.length = 0; });
 		// update position of the bar
 		if (game.bar.move !== 0){
 			var tempChange = game.bar.center[0] + game.bar.move * game.velocityBar * STEP_SCALE;
@@ -625,14 +742,13 @@ class Arkanoid {
 		}
 	}
 
-	// returns false when the ball is lost
+	// returns false when the last ball is lost
 	stepPlaying() {
 		var previousBarX = game.bar.center[0];
 		game.stepLight();
 		game.stepArena();
 		game.stepBarWidth();
 		game.applyTouch();
-		var velocityBall = game.velocityBall * STEP_SCALE;
 		// update position of the bar
 		// (the old check "bar moving into the ball" read ball0/ball1 before they were set,
 		// so it never fired: removed, behaviour unchanged)
@@ -643,6 +759,7 @@ class Arkanoid {
 			game.bar.center[0] = tempChange;
 			game.updateSpigoliObject(game.bar);
 		}
+		game.bar.vx = (game.bar.center[0] - previousBarX) / SIM_STEP;
 
 		//update position of each rendered power-up and check collisions
 		//(backwards, so removing one does not skip the next)
@@ -652,13 +769,45 @@ class Arkanoid {
 			else if (game.powerup[i].center[1] < -1 - game.powerup[i].dimensions[1]) game.powerup.splice(i, 1);
 		}
 
-		// move the ball with continuous collisions (lib/physics.js)
-		var ball = game.ball, bar = game.bar;
-		bar.vx = (bar.center[0] - previousBarX) / SIM_STEP;
+		// caught balls follow the bar and share one timer (Balls.stepCatch)
+		Balls.stepCatch(game, game.bar, SIM_STEP);
+		// every ball moves on its own; backwards, so removing a lost one does not skip the next
+		for (let k = game.balls.length - 1; k >= 0; k--) {
+			if (game.balls[k].stuck) continue;
+			game.stepBall(game.balls[k]);
+			// a cleared level replaced the balls
+			if (game.state !== "Playing") return true;
+		}
+		var lost = Balls.removeLost(game.balls, function (b) { return b.center[1] < -1 - b.radius * 3; });
+		lost.forEach(function (b, i) { game.emit("ballLost", { ball: b, remaining: game.balls.length + lost.length - 1 - i }); });
+		if (Balls.lifeLost(game.balls)) {
+			game.handleLifeLoss();
+			return false;
+		}
+		// the alias used for the aim moves to a ball still in play (no visual effect)
+		if (game.balls.indexOf(game.ball) < 0) game.ball = game.balls[0];
+		game.playTime += SIM_STEP;
+		// timed power-ups run only while playing
+		if (game.mods.tick(SIM_STEP)) game.refreshParams();
+		// every ball samples its own trail
+		if (++game.trailTick % 2 === 0) {
+			game.balls.forEach(function (b) {
+				b.trail.unshift([b.center[0], b.center[1]]);
+				if (b.trail.length > TRAIL_LENGTH) b.trail.pop();
+			});
+		}
+		return true;
+	}
+
+	// moves one ball with continuous collisions (lib/physics.js) and handles what it hit
+	stepBall(ball) {
+		var bar = game.bar;
+		var speed = game.velocityBall * game.speedFactor;
+		var dir = Rules.unitDirection(ball.direction);
 		var body = {
 			x: ball.center[0], y: ball.center[1],
-			dx: ball.direction[0], dy: ball.direction[1],
-			r: ball.radius, speed: game.velocityBall * 60,
+			dx: dir[0], dy: dir[1],
+			r: ball.radius, speed: speed * 60,
 		};
 		var world = {
 			walls: game.wallPlanes(),
@@ -668,49 +817,154 @@ class Arkanoid {
 			// the bar is a capsule: a body between two half circles as tall as the bar
 			bar: { cx: bar.center[0], cy: bar.center[1], a: Math.max(bar.dimensions[0] - bar.dimensions[1], 0.001), R: bar.dimensions[1], vx: bar.vx },
 		};
-		var events = Physics.moveBall(body, velocityBall, world);
+		var events = Physics.moveBall(body, speed * STEP_SCALE, world);
 		ball.center[0] = body.x; ball.center[1] = body.y;
 		ball.direction = [body.dx, body.dy, 0];
 
-		// broken blocks, removed from the last so the indices stay valid
-		var broken = events.filter(function (e) { return e.type === "block"; })
+		if (events.some(function (e) { return e.type === "bar"; })) {
+			game.emit("barHit", { ball: ball, x: ball.center[0], y: ball.center[1], offset: ball.center[0] - bar.center[0] });
+		}
+
+		// blocks hit, from the last so the indices stay valid: a hit takes one hit off the block,
+		// only a block with none left breaks (and drops its power-up); indestructible ones never do
+		var hitIndex = events.filter(function (e) { return e.type === "block"; })
 			.map(function (e) { return e.index; }).sort(function (a, b) { return b - a; });
-		broken.forEach(function (i) {
+		hitIndex.forEach(function (i) {
 			var b = game.block[i];
-			if (b.hasPowerUp) game.preparePowerUp(b.powerUpType, b.center, b.dimensions);
-			game.block.splice(i, 1);
-			game.updateScore();
+			var r = Rules.hitBlock(b.hits);
+			b.hits = r.hits;
+			game.addScore(r.points);
+			if (r.broken) {
+				game.emit("blockBroken", { x: b.center[0], y: b.center[1], color: b.uniforms.u_color.slice(), row: b.row, type: b.typeBlock, points: r.points, ball: ball });
+				if (b.hasPowerUp) game.preparePowerUp(b.powerUpId, b.center);
+				game.block.splice(i, 1);
+				game.breaks += 1;
+				game.blocksBroken += 1;
+				game.speedFactor = Rules.speedFactor(game.breaks);
+			} else {
+				game.applyBlockLook(b);
+			}
 		});
-		if (broken.length > 0) game.kickArena(ball.direction, Math.min(broken.length, 2));
-
-		// check lost condition
-		if (ball.center[1] < -1 - ball.radius*3) {
-			game.handleLifeLoss();
-			return false;
-		}
-		game.playTime += SIM_STEP;
-		game.stepEffects();
-		if (++game.trailTick % 2 === 0) {
-			game.trail.unshift([game.ball.center[0], game.ball.center[1]]);
-			if (game.trail.length > TRAIL_LENGTH) game.trail.pop();
-		}
-		return true;
+		if (hitIndex.length > 0) game.kickArena(ball.direction, Math.min(hitIndex.length, 2));
+		game.checkLevelCleared();
 	}
 
-	// power-up timers run only while playing
-	stepEffects() {
-		for (var name in game.effects) {
-			game.effects[name] -= 1;
-			if (game.effects[name] > 0) continue;
-			delete game.effects[name];
-			if (name === "barWidth") game.setBarWidth(game.baseBarWidth);
-			else if (name === "ballSpeed") game.velocityBall = game.baseVelocityBall;
-		}
+	// EVENTS
+	// game.on(name, fn) calls fn(data) every time the event happens and returns a function that
+	// removes the listener. Events (data):
+	//   "collected"   a power-up was caught by the bar: { id, name, good, symbol }
+	//   "barHit"      a ball bounced on the bar: { ball, x, y, offset } (offset from the bar centre)
+	//   "blockBroken" a block broke: { x, y, color, row, type, points, ball } (field space)
+	//   "ballLost"    a ball fell: { ball, remaining } (remaining 0: the life is lost)
+	//   "levelStart"  a new level began: { index, name }
+	//   "ended"       the game is over: { won, score, newRecord } (score is the final one)
+	// game.activePowerUps() lists the timed power-ups running now:
+	//   [{ id, name, good, symbol, remaining, duration }] (seconds)
+	on(name, fn) {
+		var list = this.listeners[name] || (this.listeners[name] = []);
+		list.push(fn);
+		return function () { var i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); };
 	}
 
-	// a new power-up on the same parameter replaces the effect and restarts the timer
-	startEffect(name) {
-		game.effects[name] = Math.round(POWERUP_SECONDS / SIM_STEP);
+	emit(name, data) {
+		(this.listeners[name] || []).slice().forEach(function (fn) {
+			try { fn(data); } catch (err) { console.error(err); }
+		});
+	}
+
+	activePowerUps() {
+		return this.mods.active();
+	}
+
+	// parameters from their base value and the running modifiers
+	refreshParams() {
+		this.velocityBall = this.mods.value("ballSpeed", this.baseVelocityBall);
+		this.setBarWidth(this.mods.value("barWidth", this.baseBarWidth));
+		if (this.mods.value("catch", 0) <= 0) this.releaseCaught();
+	}
+
+	// no running effect, one ball, no falling capsule, base values (new life, new level, end of the game)
+	resetEffects() {
+		Balls.resetField(this);
+		this.velocityBall = this.baseVelocityBall;
+		this.setBarWidth(this.baseBarWidth, true);
+	}
+
+	// BALLS
+	// scene nodes of a ball: one at its centre, the mesh and the halo below it
+	attachBallNodes(b) {
+		b.node = new Node("Ball");
+		b.meshNode = b.node.add(new Node("Ball mesh"));
+		b.haloNode = b.node.add(new Node("Halo"));
+	}
+
+	// a new ball (a copy of the first one) at a position, going along dir
+	makeBall(x, y, dir) {
+		// newObject shares the sphere buffers: a clone costs no GL buffer
+		var b = setup.newObject("Ball", [x, y], this.ball.radius,
+			{ u_color: hexRgb(currentTheme().ball.core, 1), u_world: [] }, setup.shaders.justColor, setup.geometries.sphere);
+		b.radius = this.ball.radius;
+		b.direction = [dir[0], dir[1], 0];
+		b.trail = [];
+		b.updateLocal = this.ball.updateLocal;
+		this.attachBallNodes(b);
+		return b;
+	}
+
+	// BALL RULES (all balls are equal, see also Rules.livesAfterBallLost / splitDirections):
+	//  1. a life is lost only when no ball is left in the field;
+	//  2. one global speed (velocityBall * speedFactor) moves every ball; directions are unit vectors,
+	//     clones included, so every ball always has the same speed;
+	//  3. Multiball splits every ball in play into three (the original and two clones at
+	//     +-SPLIT_ANGLE), up to MAX_BALLS. A ball caught on the bar splits too: its clones leave
+	//     from where it is while the original stays caught. Clones have the same radius and speed
+	//     and nothing else special (they can be caught like any ball);
+	//  4. Catch works for every ball that touches the bar: each caught ball keeps its own offset;
+	//     Space, a swipe or the timer release all of them, and so does the end of the effect;
+	//  5. when the last ball is lost, or a level is cleared: one ball on the bar, no timed effect,
+	//     no falling capsule, no trail (score, lives and record are kept);
+	//  6. wide and short bar stack multiplicatively within the caps; extra life stops at MAX_LIVES;
+	//  7. the events barHit, blockBroken and ballLost carry their ball; particles, flash and light
+	//     treat every ball the same (the ball lights are the first MAX_BALL_LIGHTS balls in the list).
+	multiball() {
+		var self = this;
+		Balls.multiball(this.balls, function (x, y, d) { return self.makeBall(x, y, d); }, MAX_BALLS, SPLIT_ANGLE, Rules.splitDirections);
+	}
+
+	// action of the Extra life power-up: a life more, up to MAX_LIVES (then points instead)
+	extraLife() {
+		if (this.lives >= MAX_LIVES) { this.addScore(50); return; }
+		this.lives += 1;
+	}
+
+	// CATCH (lib/balls.js): a ball that bounces on the bar while the Catch power-up runs sticks to it,
+	// where it hit. One timer, started by the first catch and not restarted by the others, releases all
+	// the caught balls after CATCH_SECONDS; Space / swipe up or the end of the effect do it too.
+	tryCatch(ball) {
+		Balls.tryCatch(this, ball, this.bar, this.mods.value("catch", 0) > 0, CATCH_SECONDS);
+	}
+
+	// releases every caught ball; true when there was one
+	releaseCaught() {
+		return Balls.releaseAll(this);
+	}
+
+	hasCaught() {
+		return Balls.hasCaught(this.balls);
+	}
+
+	// the power-up with this catalog id was caught: events, modifiers, actions
+	collect(id) {
+		var e = Powerups.byId(id);
+		this.collected[id] = (this.collected[id] || 0) + 1;
+		this.emit("collected", { id: id, name: e.name, good: e.good, symbol: e.symbol });
+		this.mods.add(id);
+		var self = this;
+		e.effects.forEach(function (f) {
+			if (f.action === "multiball") self.multiball();
+			else if (f.action === "life") self.extraLife();
+		});
+		this.refreshParams();
 	}
 
 	// resize the bar keeping it inside the side walls
@@ -760,44 +1014,55 @@ class Arkanoid {
 		if (yDistance <= game.bar.dimensions[1]){
 			// it may be a collision
 			if(xDistance <= game.bar.dimensions[0]){
-				game.POWERUPS[powerUp.powerUpType].apply();
-				debugLog("You grabbed an upgrade " + powerUp.powerUpType);
+				game.collect(powerUp.powerUpId);
+				debugLog("You grabbed " + powerUp.powerUpId);
 				return true;
 			}
 		}
 		return false;
 	}
 	
-	//function to add a power-up to the list of power-up to be renderized
-	preparePowerUp(powerUpType, blockCenter, dimensions){
+	// adds a power-up of the catalog (by id) to the list of those falling, from a position
+	preparePowerUp(id, blockCenter) {
+		var entry = Powerups.byId(id);
 		// own size, independent of the block it came from
-		dimensions = POWERUP_SIZE.slice();
+		var dimensions = POWERUP_SIZE.slice();
 		var uniform = {
-			u_color: this.POWERUPS[powerUpType].color,
+			u_color: Powerups.colorOf(entry),
 			u_matrix: utils.transposeMatrix(utils.multiplyMatrices(
 				utils.MakeTranslateMatrix(blockCenter[0], blockCenter[1], 0),
 				utils.MakeScaleNuMatrix(dimensions[0], dimensions[1], dimensions[2])
 			)),
-			u_diffuseTexture: game.POWERUPS[powerUpType].texture,
-			u_normalTexture: game.POWERUPS[powerUpType].normaltexture,
+			u_diffuseTexture: setup.iconTexture(entry.symbol),
+			u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
 			// white neon outline: tells the power-ups apart from blocks of similar colour in every theme
 			u_glowTexture: { texture: setup.textures.blockGlow, sampler: setup.samplers.nearest },
 			u_glowColor: [1, 1, 1, 1],
 			u_glow: 0.9,
 		};
-		var newObj = setup.newObject("PowerUP " +powerUpType, blockCenter, dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube );
-		newObj.powerUpType = powerUpType;
+		var newObj = setup.newObject("PowerUP " + id, blockCenter.slice(), dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube );
+		newObj.powerUpId = id;
 		newObj.uniforms.u_effect = [1,1,1]; // decal mode, see the fragment shader
 		this.powerup.push(newObj);
 	}
-	
+
 	drawGame(VP) {
 		// the sun turns in the simulation steps (stepLight), here it is only read
 		// (only while the user has not set the direction by hand)
+		game.stepEffects();
 		if (setup.sunAuto) setup.updateDayNight();
+		// the scene goes into the bloom buffer when bloom is on (setup.bloom), straight on the screen otherwise
+		setup.bloom.begin();
 		gl.clearColor(0, 0, 0, 1);
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		game.syncScene();
+		setup.updateBallLights(game.balls, lightCtl.ballOn, lightCtl.ball);
+		var flash = game.barFlash;
+		game.barParts.forEach(function (p) {
+			p.uniforms.u_emissive = p.baseEmissive + flash * (p.colorRole === "body" ? 0.9 : 1.2);
+			p.uniforms.u_glow = flash * (p.colorRole === "body" ? 0.55 : 0.4);
+			p.uniforms.u_glowColor = hexRgb(currentTheme().bar.stripe, 1);
+		});
 		setup.drawBackground(VP, game.scene.floor.getWorld());
 
 		game.block.forEach(e => {
@@ -830,14 +1095,39 @@ class Arkanoid {
 		});
 		
 		game.barParts.forEach(p => game.drawSingleObject(VP, p));
-		game.drawSingleObject(VP,game.ball);
+		game.balls.forEach(b => game.drawSingleObject(VP, b));
 		twgl.drawObjectList(gl, game.sponde);
 		twgl.drawObjectList(gl, game.block);
 		twgl.drawObjectList(gl, game.powerup);
+		game.drawDebris(VP);
+		setup.drawParticles(VP, game.scene.field.getWorld());
 		setup.drawGlows(VP, game.glows());
+		// bloom is added on the screen first, so the lab overlays are drawn sharp on top of it
+		setup.bloom.end();
 		// lab mode: live matrices and gizmos on top
 		if (typeof lab !== "undefined") lab.draw(VP);
 		game.schedule();
+	}
+
+	// the old blocks of the last level, translucent while they fade (alpha blending only here)
+	drawDebris(VP) {
+		if (game.debris.length === 0) return;
+		var list = game.debris.map(function (d) {
+			var e = d.block;
+			e.uniforms.u_world = d.node.getWorld();
+			e.uniforms.u_matrix = utils.transposeMatrix(utils.multiplyMatrices(VP, e.uniforms.u_world));
+			e.uniforms.n_matrix = utils.invertMatrix(utils.transposeMatrix(e.uniforms.u_world));
+			e.uniforms.c_eyePos = space._pos_cam;
+			e.uniforms.u_alpha = Fx.debrisAlpha(d);
+			e.uniforms = {...e.uniforms,...setup.globalsLight};
+			return e;
+		});
+		gl.enable(gl.BLEND);
+		gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+		gl.depthMask(false);
+		twgl.drawObjectList(gl, list);
+		gl.depthMask(true);
+		gl.disable(gl.BLEND);
 	}
 
 	// colour of a block from the current theme: special types first, then by row
@@ -853,32 +1143,33 @@ class Arkanoid {
 	applyTheme() {
 		var t = currentTheme();
 		this.block.forEach(function (e) {
-			var c = Arkanoid.blockColor(e.typeBlock, e.row);
-			e.uniforms.u_color = c;
-			e.uniforms.u_glowColor = c;
+			game.applyBlockLook(e);
 		});
 		this.barParts.forEach(function (p) {
 			p.uniforms.u_color = hexRgb(t.bar[p.colorRole], 1);
 		});
-		this.ball.uniforms.u_color = hexRgb(t.ball.core, 1);
+		this.balls.forEach(function (b) { b.uniforms.u_color = hexRgb(t.ball.core, 1); });
 	}
 
 	// additive lights: trail and halo of the ball, dotted aim before the launch
 	glows() {
 		var list = [];
 		var sc = game.scene, r = game.ball.radius;
-		// world positions from the graph: halo on the ball, trail and aim through their frames
-		var b = sc.halo.positionIn();
+		// world positions from the graph: trail and aim through their frames, halos on the balls
 		var trailWorld = sc.trail.getWorld(), fieldWorld = sc.field.getWorld();
 		var c = currentTheme().ball;
 		var trail = hexRgb(c.trail), halo = hexRgb(c.halo), core = hexRgb(c.core), aim = hexRgb(c.aim);
-		var n = game.trail.length;
-		for (var i = 0; i < n; i++) {
-			var k = 1 - (i + 1) / (n + 1);
-			list.push({ center: transformPoint(trailWorld, [game.trail[i][0], game.trail[i][1], 0]), size: r * (0.6 + 1.4 * k), color: trail, intensity: 0.55 * k });
-		}
-		list.push({ center: b, size: r * 6, color: halo, intensity: 0.75 });
-		list.push({ center: b, size: r * 2.2, color: core, intensity: 1.0 });
+		// every ball has its own trail and halo
+		game.balls.forEach(function (ball) {
+			var n = ball.trail.length;
+			for (var i = 0; i < n; i++) {
+				var k = 1 - (i + 1) / (n + 1);
+				list.push({ center: transformPoint(trailWorld, [ball.trail[i][0], ball.trail[i][1], 0]), size: r * (0.6 + 1.4 * k), color: trail, intensity: 0.55 * k });
+			}
+			var b = ball.haloNode.positionIn();
+			list.push({ center: b, size: r * 6, color: halo, intensity: 0.75 });
+			list.push({ center: b, size: r * 2.2, color: core, intensity: 1.0 });
+		});
 		if (game.state === "Starting") {
 			var d = game.ball.direction, c0 = game.ball.center;
 			for (var j = 0; j < 8; j++) {
@@ -915,112 +1206,82 @@ class Arkanoid {
 		}
 	}
 
-	/* <----------------- Power-Up List -----------------> */
-	
-	POWERUPS = {
-		"1": {
-			"color": [0.15, 0.85, 0.25, 1], // upgrade: green
-			"effect":"Bigger bar",
-			apply: function(){
-				game.setBarWidth(0.4);
-				game.startEffect("barWidth");
-			},
-			texture: {
-				texture:setup.textures.enlarge,
-				sampler:setup.samplers.nearest,
-			},
-			normaltexture:{
-				texture:setup.textures.normalenlarge,
-				sampler:setup.samplers.nearest,
-			}
-		},
-		"2": {
-			"color": [0.9, 0.12, 0.12, 1], // downgrade: red
-			"effect":"Short bar",
-			apply: function(){
-				game.setBarWidth(0.15);
-				game.startEffect("barWidth");
-			},
-			texture: {
-				texture:setup.textures.restrict,
-				sampler:setup.samplers.nearest,
-			},
-			normaltexture:{
-				texture:setup.textures.normalrestrict,
-				sampler:setup.samplers.nearest,
-			}
-		},
-		"3": {
-			"color": [0.9, 0.12, 0.12, 1], // downgrade: red
-			"effect":"Speed up",
-			apply: function(){
-				game.velocityBall = 0.03;
-				game.startEffect("ballSpeed");
-			},
-			texture: {
-				texture: setup.textures.fast,
-				sampler: setup.samplers.nearest,
-			},
-			normaltexture:{
-				texture:setup.textures.normalfast,
-				sampler:setup.samplers.nearest,
-			}
-		},
-		"4": {
-			"color": [0.15, 0.85, 0.25, 1], // upgrade: green
-			"effect":"slow down",
-			apply: function(){
-				game.velocityBall = 0.02;
-				game.startEffect("ballSpeed");
-			},
-			texture: {
-				texture: setup.textures.slow,
-				sampler: setup.samplers.nearest,
-			},
-			normaltexture:{
-				texture:setup.textures.normalslow,
-				sampler:setup.samplers.nearest,
-			}
-		}
-	};
 	/* <----------------- Functions for UI -----------------> */
 
-	updateScore() {
-		this.score += 10;
-		$(".ui-score").text("Score: " + this.score);
+	addScore(points) {
+		if (points === 0) return;
+		this.score += points;
+	}
 
-		//check win condition
-		if (this.block.length === 0 && this.levelIndex < Levels.LEVELS.length - 1) {
+	// the level is cleared when no breakable block is left (indestructible ones are ignored)
+	checkLevelCleared() {
+		if (Rules.breakableCount(this.block) > 0 || this.isOver()) return;
+		if (this.isEndless() || this.levelIndex < Levels.LEVELS.length - 1) {
 			this.startNextLevel();
-		} else if (this.block.length === 0) {
+		} else {
 			var gameDuration = Math.max(this.playTime, 1);
-			var finalScore= this.score + Math.round(250 * this.totalBlocks / gameDuration);
+			var finalScore = this.score + Math.round(250 * this.totalBlocks / gameDuration);
+			this.resetEffects();
 			game.changeState("Won");
-			$("#victory-score").text("Your score: " + finalScore);
-			document.getElementById('victory-screen').style.display = "block";
+			this.saveRecordIfBest(finalScore);
+			this.emit("ended", { won: true, score: finalScore, newRecord: this.newRecord });
 		}
+	}
+
+	// best score, kept in localStorage (it may be unavailable: then it only lasts for the session).
+	// The campaign keeps a number in arkanoid.record; the endless mode keeps { score, depth } in
+	// arkanoid.record.endless (lib/endless.js), apart.
+	loadRecord() {
+		try {
+			if (this.isEndless()) {
+				var r = Endless.parseRecord(localStorage.getItem("arkanoid.record.endless"));
+				this.recordDepth = r.depth;
+				return r.score;
+			}
+			return Rules.parseRecord(localStorage.getItem("arkanoid.record"));
+		}
+		catch (e) { return 0; }
+	}
+
+	saveRecordIfBest(score) {
+		if (this.isEndless()) {
+			var u = Endless.updateRecord({ score: this.record, depth: this.recordDepth }, score, this.levelIndex + 1);
+			this.newRecord = u.beaten;
+			this.record = u.score;
+			this.recordDepth = u.depth;
+			try { localStorage.setItem("arkanoid.record.endless", JSON.stringify({ score: u.score, depth: u.depth })); } catch (e) { /* storage not available */ }
+			return;
+		}
+		this.newRecord = score > this.record;
+		if (!this.newRecord) return;
+		this.record = score;
+		try { localStorage.setItem("arkanoid.record", String(score)); } catch (e) { /* storage not available */ }
+	}
+
+	recordText(score) {
+		return this.newRecord && score > 0 ? "New record!" : "Record: " + this.record;
+	}
+
+	// the window lost the focus or the tab was hidden: open the pause menu, only while playing
+	autoPause() {
+		if (this.state !== "Playing") return;
+		openMenu();
 	}
 
 	handleLifeLoss() {
 		debugLog("lost a life or the game");
 		game.changeState("Pause");
-		game.powerup = []; //delete every rendered upgrade if the player loses a life
-		this.lives -= 1;
+		this.lives = Rules.livesAfterBallLost(0, this.lives);
 		this.shakeArena();
 
-		//handling cases where player still has 1-2 lives left
-		if (this.lives + 1 === 3 || this.lives + 1 === 2) {
-			const lifeId = this.lives + 1;
-			document.getElementById('life-' + lifeId).style.display = "none";
-			this.ballAngle = 90;
+		//handling cases where the player still has a life left
+		if (this.lives > 0) {
+			this.resetProgression();
 			// back to the starting setup: position, size and speed, no running effects
 			this.bar.center = [0, this.baseBarY];
-			this.effects = {};
-			this.velocityBall = this.baseVelocityBall;
-			this.setBarWidth(this.baseBarWidth, true);
-			this.trail.length = 0;
+			this.resetEffects();
 			this.ball.center = [0.0, this.bar.center[1] + this.ball.radius + this.bar.dimensions[1]];
-			this.ball.direction = [Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0];
+			this.aimRandomly();
 			this.arrow.updateLocal();
 			debugLog(this.ball.center,this.ball.direction);
 			this.changeState("Starting");
@@ -1028,13 +1289,15 @@ class Arkanoid {
 		}
 
 		//handling case where the player has no lives left: LOSS
-		else if (this.lives + 1 === 1) {
-			document.getElementById('life-1').style.display = "none";
+		else {
+			// no stale power-up chips or capsules behind the end screen; one ball again, so game.ball is in balls
+			this.resetEffects();
+			this.ball.center = [this.bar.center[0], this.bar.center[1] + this.ball.radius + this.bar.dimensions[1]];
 			this.changeState("Lost");
+			this.saveRecordIfBest(this.score);
 			// the loop stops here: leave the arena at rest
 			this.fx = { tiltX: 0, tiltY: 0, vX: 0, vY: 0, shake: 0, offX: 0, offY: 0 };
-			if(this.score==0)document.getElementById('lost-screen-schifo').style.display = "block";
-			else document.getElementById('lost-screen').style.display = "block";
+			this.emit("ended", { won: false, score: this.score, newRecord: this.newRecord });
 		}
 	}
 }

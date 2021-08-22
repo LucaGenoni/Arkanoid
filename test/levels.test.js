@@ -8,7 +8,7 @@ const FULL_W = (G.right - G.left) / G.columns;
 const FULL_H = FULL_W / G.aspect;
 
 test("every level parses and has blocks", () => {
-	assert.ok(L.LEVELS.length >= 6);
+	assert.ok(L.LEVELS.length >= 7);
 	L.LEVELS.forEach((lv) => {
 		const out = L.layout(lv);
 		assert.ok(out.blocks.length > 0, lv.name);
@@ -72,4 +72,37 @@ test("levels are symmetric left to right (they look designed)", () => {
 			assert.strictEqual(shape(r), shape(mirrored), lv.name + ": " + r);
 		});
 	});
+});
+
+test("every level has at least one breakable block", () => {
+	L.LEVELS.forEach((lv) => {
+		const breakable = L.layout(lv).blocks.filter((b) => b.hits !== Infinity);
+		assert.ok(breakable.length > 0, lv.name);
+	});
+});
+
+// the flood fill lives in lib/endless.js, shared with the endless generator
+const unreachable = (lv) => require("../lib/endless.js").unreachable(lv.rows);
+
+test("every breakable block can be reached around the indestructible ones", () => {
+	L.LEVELS.forEach((lv) => {
+		assert.deepStrictEqual(unreachable(lv).map((b) => b.row + "," + b.column), [], lv.name);
+	});
+});
+
+test("the reachability check does catch a walled-off block", () => {
+	assert.strictEqual(unreachable({ rows: ["XXX", "X#X", "XXX"] }).length, 1);
+	assert.strictEqual(unreachable({ rows: ["#.#", "XXX", "..."] }).length, 2);
+	assert.strictEqual(unreachable({ rows: ["#.#", "X.X", "..."] }).length, 0);
+});
+
+test("the levels introduce the mechanics in order", () => {
+	const kinds = (lv) => {
+		const s = lv.rows.join("");
+		return { two: /2/.test(s), three: /3/.test(s), steel: /X/.test(s) };
+	};
+	const firstWith = (k) => L.LEVELS.findIndex((lv) => kinds(lv)[k]);
+	assert.ok(firstWith("two") > 0, "plain blocks come first");
+	assert.ok(firstWith("steel") > firstWith("two"), "indestructible after resistant");
+	assert.ok(firstWith("three") > firstWith("steel"), "3-hit after indestructible");
 });

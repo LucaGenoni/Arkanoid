@@ -1,15 +1,19 @@
-﻿//when the page is loaded and everything is ready:
+//The menu has one way in and one way out, whatever asks for it (Esc or the key bound to the menu, the gear,
+//the end screen, the window losing focus): opening it pauses the game, closing it forgets a pending key capture.
+function openMenu(){
+    var menu = document.getElementById('menu');
+    menu.style.display = "block";
+    if (!game.isOver()) game.pause();
+}
+
+function closeMenu(){
+    document.getElementById('menu').style.display = "none";
+    if (typeof screens !== "undefined") screens.cancelCapture();
+}
+
+//when the page is loaded and everything is ready:
 $(document).ready(function(){
     
-    $(document).on('keydown', function(evt){
-        //Esc pressed during the gameplay: the "Menu" screen is opened
-        if (evt.key === "Escape" || evt.key === "Esc"){
-            if ($("#menu").css("display") === "none" && !game.isOver()){
-                document.getElementById('menu').style.display = "block";
-            }
-        }
-    });
-
     //"Advanced options" in the menu shows or hides the camera and lights panels
     // theme picker: one button per theme, with a swatch of its colours
     Object.keys(THEMES).forEach(function (key) {
@@ -23,9 +27,6 @@ $(document).ready(function(){
         if (key === themeName) btn.addClass("active");
         $("#theme-list").append(btn);
     });
-
-    // the game is created before the HUD exists in the page: write the level line now
-    game.showLevel();
 
     $("#advanced-menu").click(function(){
         $("body").toggleClass("advanced");
@@ -68,45 +69,35 @@ $(document).ready(function(){
 
     //The "gear" icon has been pressed during the gameplay: the "Menu" screen is opened
     $("#menu-gear").click(function(){
-        if (game.isOver()) return;
-        document.getElementById('menu').style.display = "block";
-        game.pause();
+        openMenu();
     });
     
     //Click on "Resume": close the "Menu" screen
     $("#resume").click(function(){
-        document.getElementById('menu').style.display = "none";
+        closeMenu();
         game.resume();
+        return false;
     });
 
     //Click on Quit while in "Menu" screen: leave this game and start a new one
     $("#quit-menu").click(function(){
         restartGame();
-    });
-
-    $(".restart-game").click(function(){
-        restartGame();
+        return false;
     });
 
     function restartGame(){
         console.log("Restarting the game...");
         //close every end screen and the menu, whatever is open
-        ['victory-screen', 'lost-screen', 'lost-screen-schifo', 'menu'].forEach(function(id){
-            document.getElementById(id).style.display = "none";
-        });
-        
-        //in any case, restart the game creating a new one:
-        
-        //first, reset the UI
-        $(".ui-score").text("Score: " + 0);
-        document.getElementById('life-1').style.display = "inline-block";
-        document.getElementById('life-2').style.display = "inline-block";
-        document.getElementById('life-3').style.display = "inline-block";
-        
-        //then, the game from the first level (lib/levels.js)
-        game = new Arkanoid(0);
+        document.getElementById('end-screen').style.display = "none";
+        closeMenu();
+
+        //in any case, restart the game creating a new one, from the first level, in the mode chosen in screens.config (lib/screens.js);
+        //the HUD (lib/hud.js) notices the new game by itself
+        game = new Arkanoid(0, undefined, undefined, screens.gameOptions());
         game.play();
     }
+    //the end screen and the menu button of the end screen restart through this
+    window.restartGame = restartGame;
 
     //show in the camera/lights menus the values actually in use
     refreshPanel();
@@ -116,12 +107,12 @@ $(document).ready(function(){
     //handling the pressure of each button in the camera/lights menus (when the pressure of one < or > button happens,
     //we check which parameter the button influences, and then depending from whether the button was < or > we change
     //the value accordingly both in the js file and in the camera/lights menu.
-    $(".dropdown-item").click(function(){
-        space._type = $(this).text();
+    $("#camera-type").on("change", function(){
+        space._type = $(this).val();
         space._init = true;
         refreshPanel();
     });
-    $(".btn-sm").click(function(){
+    $(".step-btn").click(function(){
 
         /*<-------- Camera -------->*/
         if ($(this).siblings("p").text() === "Camera X :"){
@@ -242,4 +233,5 @@ function refreshPanel(){
     show("#n-value", space._n);
     show("#f-value", space._f);
     show("#l_dir-y-value", setup.globalsLight.l_dir[1]);
+    $("#camera-type").val(space._type);
 }

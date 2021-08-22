@@ -7,16 +7,16 @@
     <link href="img/icon.png" rel="icon" type="image/png">
     <title>Arkanoid · about the project</title>
     <style>
-        :root { --bg: #0b0818; --panel: #140f2a; --ink: #e8e6ff; --muted: #a7a3c9; --accent: #4fe3ff; --accent2: #ff4fc3; }
+        :root { --bg: #070b11; --panel: #0e151f; --ink: #e6edf5; --muted: #98a6b6; --accent: #4fe3ff; --accent2: #ff4fc3; }
         * { box-sizing: border-box; }
-        body { margin: 0; background: radial-gradient(ellipse at top, #241449 0%, var(--bg) 60%); color: var(--ink);
+        body { margin: 0; background: var(--bg); color: var(--ink);
             font: 17px/1.6 "Segoe UI", "Trebuchet MS", system-ui, sans-serif; }
         main { max-width: 920px; margin: 0 auto; padding: 48px 20px 64px; }
         h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); letter-spacing: .12em; margin: 0; text-transform: uppercase;
             color: var(--accent); text-shadow: 0 0 18px rgba(79, 227, 255, .55); }
         .tagline { color: var(--muted); margin: 6px 0 28px; }
         .shot { width: 100%; border-radius: 14px; border: 1px solid rgba(79, 227, 255, .35);
-            box-shadow: 0 0 40px rgba(255, 79, 195, .18); display: block; }
+            box-shadow: 0 0 40px rgba(79, 227, 255, .14); display: block; }
         .play { display: inline-block; margin: 28px 0 8px; padding: 14px 40px; border-radius: 999px; font-weight: 700;
             letter-spacing: .2em; text-transform: uppercase; text-decoration: none; color: var(--bg);
             background: var(--accent); box-shadow: 0 0 24px rgba(79, 227, 255, .6); }
@@ -42,18 +42,18 @@
     <p class="tagline">A 3D paddle-and-bricks game written from scratch in WebGL 2.</p>
 
     <a href="index.html"><img class="shot" src="img/screenshot.jpg" width="900" height="760"
-        alt="The game: a glowing ball heading for neon bricks, two power-up capsules falling towards the paddle."></a>
+        alt="The game: three glowing balls after a multiball, neon bricks, a green and a red power-up cube falling towards the paddle."></a>
     <a class="play" href="index.html">Play</a>
 
     <h2>Controls</h2>
     <div class="grid">
         <div class="card">
-            <h3>Keyboard</h3>
+            <h3>Keyboard (game keys are rebindable in the menu)</h3>
             <table>
                 <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>move the paddle</td></tr>
                 <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>aim before the launch</td></tr>
-                <tr><td><kbd>Space</kbd></td><td>launch the ball</td></tr>
-                <tr><td><kbd>Esc</kbd></td><td>menu: pause, themes, restart</td></tr>
+                <tr><td><kbd>Space</kbd></td><td>launch the ball, or release a caught one</td></tr>
+                <tr><td><kbd>Esc</kbd></td><td>menu: pause, themes, restart, rebind the keys</td></tr>
                 <tr><td><kbd>?</kbd> <kbd>H</kbd></td><td>help and the full key list</td></tr>
                 <tr><td><kbd>L</kbd></td><td>lab mode</td></tr>
                 <tr><td>letters</td><td>camera, lights and themes (lowercase increases, Shift decreases)</td></tr>
@@ -88,8 +88,11 @@
                 an arena lamp, normal maps and emissive neon.</p></div>
     </div>
 
+    <p>Endless mode generates a new level at every depth from a six-character seed: the same seed always gives the same
+        levels, so type one on the start screen to replay it, or open <code>index.html?seed=abc123</code> to share it.</p>
+
     <footer>
-        Six hand-made levels, timed power-ups (green helps, red hinders), mobile controls.
+        Eight hand-made levels, an endless mode, timed power-ups (green helps, red hinders), mobile controls.
         &middot; <a href="https://github.com/LucaGenoni/Arkanoid">Source on GitHub</a>
     </footer>
 </main>
