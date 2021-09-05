@@ -527,11 +527,12 @@ class Arkanoid {
 			b.meshNode.setS(b.radius, b.radius, b.radius);
 		});
 		sc.balls.setChildren(this.balls.map(function (b) { return b.node; }));
-		// power-ups spin while falling
+		// power-ups rock a little while falling (a full spin shows the faces edge-on)
 		var now = performance.now() / 1000;
 		this.powerup.forEach(function (p) {
 			if (!p.node) p.node = new Node(p.name);
-			p.node.setT(p.center[0], p.center[1], 0).setR(0, 30 * Math.sin(2 * now), 0)
+			// tilted by the camera elevation, so one face looks at the camera and the icon reads in full
+			p.node.setT(p.center[0], p.center[1], 0).setR(space._elev, 0, 8 * Math.sin(2 * now))
 				.setS(p.dimensions[0], p.dimensions[1], p.dimensions[2]);
 		});
 		sc.powerups.setChildren(this.powerup.map(function (p) { return p.node; }));
@@ -1035,10 +1036,11 @@ class Arkanoid {
 			)),
 			u_diffuseTexture: setup.iconTexture(entry.symbol),
 			u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
-			// white neon outline: tells the power-ups apart from blocks of similar colour in every theme
+			// neon outline in the colour of the kind (green good, orange bad): tells the power-ups apart
+			// from blocks of similar colour in every theme without washing out the icon
 			u_glowTexture: { texture: setup.textures.blockGlow, sampler: setup.samplers.nearest },
-			u_glowColor: [1, 1, 1, 1],
-			u_glow: 0.9,
+			u_glowColor: entry.good ? [0.55, 1, 0.7, 1] : [1, 0.45, 0.1, 1],
+			u_glow: 0.6,
 		};
 		var newObj = setup.newObject("PowerUP " + id, blockCenter.slice(), dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube );
 		newObj.powerUpId = id;
@@ -1079,7 +1081,7 @@ class Arkanoid {
 			// power-ups need their own world and normal matrices and the lights,
 			// otherwise they are lit with the values left by the last block drawn
 			p.uniforms.u_world = p.node.getWorld();
-			p.uniforms.u_emissive = 0.45 + 0.3 * Math.sin(6 * now);
+			p.uniforms.u_emissive = 0.35 + 0.15 * Math.sin(6 * now);
 			p.uniforms.c_eyePos = space._pos_cam;
 			p.uniforms.u_matrix = utils.transposeMatrix(utils.multiplyMatrices(VP, p.uniforms.u_world));
 			p.uniforms.n_matrix = utils.invertMatrix(utils.transposeMatrix(p.uniforms.u_world));
