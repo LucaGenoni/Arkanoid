@@ -54,103 +54,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     font-size: 2rem;
 }
 
-#menu-gear:hover {
-}
-
-#camera {
-    display: none;
-    font-size: 2rem;
-}
-
-#lights {
-    display: none;
-    font-size: 2rem;
-}
-
-/*<--------------- Lower Toolboxes (Camera + Lights) --------------->*/
-
-.value-title {
-    display: inline-block;
-    margin-left: 0.3rem;
-    margin-right: 0.3rem;
-    margin-bottom: 0.3rem;
-}
-
-.value-index {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-}
-
-/* wrapper of the two panels: no box on large screens, a column on phones (see the media query) */
-#side-panels { display: contents; }
-
-#camera-container {
-    min-width: 10%;
-    position: absolute;
-    text-align : left;
-    bottom: 1%;
-    left: 0.5%;
-    margin-bottom: 0;
-    z-index: 1;
-}
-
-.panel-list {
-    display: none;
-    flex-direction: column;
-    list-style: none;
-    margin: 0 0 6px;
-    padding: 0;
-    max-width: 100%;
-}
-
-.panel-item {
-    padding: 6px;
-    border-bottom: 1px solid rgba(var(--accent-rgb), 0.15);
-}
-.panel-item:last-child { border-bottom: 0; }
-.panel-item .value-title { margin-bottom: 0; }
-
-.step-btn,
-.panel-btn {
-    display: inline-block;
-    padding: 0.2rem 0.6rem;
-    border-radius: 4px;
-    cursor: pointer;
-    user-select: none;
-    text-align: center;
-}
-.panel-btn { padding: 0.35rem 0.8rem; }
-.step-btn { font-size: 0.85rem; }
-
-.panel-select {
-    background: transparent;
-    color: var(--neon-cyan);
-    border: 1px solid var(--neon-cyan);
-    border-radius: 4px;
-    padding: 0.2rem 0.4rem;
-    font-family: var(--ui-font);
-}
-.panel-select option { background: #0a081c; color: var(--ink); }
-
-#lights-container {
-    min-width: 10%;
-    position: absolute;
-    text-align: right;
-    bottom: 1%;
-    right: 0.5%;
-    margin-bottom: 0;
-    z-index: 1;
-}
-
-#lights-button {
-    bottom: 1%;
-    right: 0.5%;
-}
-
-#ball-lights-p {
-    margin-bottom: 0;
-}
-
 /*<--------------- Menu and correlated screens / elements --------------->*/
 
 #menu {
@@ -202,51 +105,10 @@ body,
     background-color: var(--bg);
 }
 
-#menu-gear,
-#camera,
-#lights {
+#menu-gear {
     color: var(--ink);
     text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.6);
     cursor: pointer;
-}
-
-/* camera and lights panels: hidden until "Advanced options" in the menu */
-#camera-container,
-#lights-container {
-    display: none;
-}
-
-body.advanced #camera-container,
-body.advanced #lights-container {
-    display: block;
-}
-
-#camera-button,
-#lights-button,
-.step-btn {
-    background: transparent !important;
-    border: 1px solid var(--neon-cyan) !important;
-    color: var(--neon-cyan) !important;
-    font-family: var(--ui-font);
-    letter-spacing: 0.08em;
-}
-
-#camera-button:hover,
-#lights-button:hover,
-.step-btn:hover {
-    background: rgba(var(--accent-rgb), 0.15) !important;
-}
-
-#camera-toolbox,
-#lights-toolbox {
-    background-color: var(--panel);
-    border: 1px solid rgba(var(--accent-rgb), 0.35);
-    border-radius: 6px;
-}
-
-.panel-item {
-    color: var(--ink);
-    font-family: var(--ui-font);
 }
 
 #menu,
@@ -606,26 +468,8 @@ body.touch #hint { display: none !important; }
     .lab-matrix td { min-width: 34px; padding: 0 2px; }
     .help-row { grid-template-columns: 7.5rem 1fr; font-size: 14px; }
 }
-/* phones: camera and lights panels stack in one column above the bottom edge, in two columns of
-   controls, and the keyboard hint steps aside while they are open */
+/* phones */
 @media (max-width: 760px) {
-    #side-panels {
-        position: absolute;
-        left: 8px; right: 8px; bottom: 8px;
-        z-index: 2;
-        display: flex; flex-direction: column; gap: 6px;
-        max-height: 56vh; overflow-y: auto;
-        pointer-events: none;
-    }
-    #side-panels > * { position: static !important; min-width: 0; pointer-events: auto; text-align: left !important; }
-    #camera-toolbox, #lights-toolbox { flex-direction: row; flex-wrap: wrap; font-size: 12px; }
-    .panel-item { width: 50%; padding: 3px 6px; }
-    .panel-item:first-child { width: 100%; }
-    #lights-toolbox .panel-item { width: 100%; }
-    .panel-item .value-title { display: inline-block; min-width: 4.6em; font-size: 12px; margin: 0; }
-    .value-index { padding: 0 0.25rem; }
-    .step-btn { padding: 0.15rem 0.5rem; }
-    body.advanced #hint { display: none !important; }
     /* the hint wraps inside the screen instead of running out of it */
     #hint { white-space: normal; width: calc(100% - 32px); text-align: center; font-size: 0.7rem; letter-spacing: 0.08em; line-height: 1.5; }
 }

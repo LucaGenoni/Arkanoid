@@ -717,6 +717,9 @@ class Arkanoid {
 		// one full day every DAY_LENGTH seconds of play, at constant speed
 		setup.angleLight += 360 / DAY_LENGTH * SIM_STEP;
 		if (setup.angleLight > 360) setup.angleLight -= 360;
+		// the key light follows the sky: sun by day, moon by night (lib/controls.js)
+		lightCtl.followSun(setup.angleLight);
+		lightCtl.apply();
 	}
 
 	stepStarting() {

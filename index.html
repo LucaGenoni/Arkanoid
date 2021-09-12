@@ -5,30 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=34">
+    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=36">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
     <script>var ASSET_BASE = "HTML Canvas/";</script>
     <script src="lib/m4.js"></script>
     <script src="lib/twgl-full.min4.js"></script>
-    <script src="lib/utils.js?v=34"></script>
-    <script src="lib/themes.js?v=34"></script>
-    <script src="lib/scenegraph.js?v=34"></script>
-    <script src="lib/fx.js?v=34"></script>
-    <script src="lib/setup.js?v=34"></script>
-    <script src="lib/ourUtils.js?v=34"></script>
-    <script src="lib/physics.js?v=34"></script>
-    <script src="lib/levels.js?v=34"></script>
-    <script src="lib/endless.js?v=34"></script>
-    <script src="lib/rules.js?v=34"></script>
-    <script src="lib/balls.js?v=34"></script>
-    <script src="lib/keys.js?v=34"></script>
-    <script src="lib/powerups.js?v=34"></script>
-    <script src="gameModel.js?v=34"></script>
-    <script src="HTML Canvas/Canvas.js?v=34"></script>
-    <script src="lib/spaces.js?v=34"></script>
-    <script src="lib/lab.js?v=34"></script>
-    <script src="lib/controls.js?v=34"></script>
-    <script src="lib/input.js?v=34"></script>
+    <script src="lib/utils.js?v=36"></script>
+    <script src="lib/themes.js?v=36"></script>
+    <script src="lib/scenegraph.js?v=36"></script>
+    <script src="lib/fx.js?v=36"></script>
+    <script src="lib/setup.js?v=36"></script>
+    <script src="lib/ourUtils.js?v=36"></script>
+    <script src="lib/physics.js?v=36"></script>
+    <script src="lib/levels.js?v=36"></script>
+    <script src="lib/endless.js?v=36"></script>
+    <script src="lib/rules.js?v=36"></script>
+    <script src="lib/balls.js?v=36"></script>
+    <script src="lib/keys.js?v=36"></script>
+    <script src="lib/powerups.js?v=36"></script>
+    <script src="gameModel.js?v=36"></script>
+    <script src="HTML Canvas/Canvas.js?v=36"></script>
+    <script src="lib/spaces.js?v=36"></script>
+    <script src="lib/lab.js?v=36"></script>
+    <script src="lib/controls.js?v=36"></script>
+    <script src="lib/input.js?v=36"></script>
     
     <link href="img/icon.png" rel="icon" type="image/png">
 
@@ -55,8 +55,6 @@
                 <span id="menu-gear" class="material-icons" title="Menu">&#xe8b8;</span>
                 <span id="ctl-button" class="material-icons" title="Controls">&#xe429;</span>
                 <span id="help-button" title="Help">?</span>
-                <span id="camera" class="material-icons">&#xe04b;</span>
-                <span id="lights" class="material-icons">&#xe42e;</span>
             </div>
             
             <div id="hud">
@@ -74,104 +72,6 @@
             </div>
             <div id="message"></div>
 
-            <div id="side-panels">
-            <div id="camera-container">
-                <ul id="camera-toolbox" class="panel-list">
-                    
-                    <li class="panel-item">
-                        <label class="value-title" for="camera-type">Camera type :</label>
-                        <select id="camera-type" class="panel-select">
-                            <option>Parallel</option>
-                            <option>Perspective 1</option>
-                            <option>Perspective 2</option>
-                        </select>
-                    </li>
-                    <li class="panel-item">
-                        <p class="value-title">Camera X :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="camera-x-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-                    
-                    <li class="panel-item">
-                        <p class="value-title">Camera Y :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="camera-y-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-
-                    <li class="panel-item">
-                        <p class="value-title">Camera Z :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="camera-z-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-
-                    <li class="panel-item">
-                        <p class="value-title">Fov-Y :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="fovy-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-
-                    <li class="panel-item">
-                        <p class="value-title">Elevation :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="elev-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-
-                    <li class="panel-item">
-                        <p class="value-title">Angle :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="angle-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-
-<li class="panel-item">
-                        <p class="value-title">n :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="n-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-
-                    <li class="panel-item">
-                        <p class="value-title">f :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="f-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-                </ul>
-                <a id="camera-button" role="button" class="panel-btn">Camera</a>
-            </div>
-
-            <div id="lights-container">
-                <ul id="lights-toolbox" class="panel-list">
-                    
-                    <li class="panel-item">
-                        <p class="value-title">Ambient color :</p>
-                        <input type="color" id="Ambientcolorpicker" value="#4d4d4d" onchange="
-                            var color = hexToRgb(this.value);
-                            setup.globalsLight.l_ambient = RgbTo01([color.r,color.g,color.b,255]); setup.sunAuto = false;
-                        ">
-                    </li>
-                    <li class="panel-item">
-                        <p class="value-title">Light Dir Color :</p>
-                        <input type="color" id="Dircolorpicker" value="#ffffff" onchange="
-                            var color = hexToRgb(this.value);
-                            setup.globalsLight.l_color = RgbTo01([color.r,color.g,color.b,255]); setup.sunAuto = false;
-                        ">
-                    </li>
-                    <li class="panel-item">
-                        <p class="value-title">Light Dir Y :</p>
-                        <a role="button" class="step-btn"> < </a>
-                        <span id="l_dir-y-value" class="value-index"> 0 </span>
-                        <a role="button" class="step-btn"> > </a>
-                    </li>
-                </ul>
-                <a id="lights-button" role="button" class="panel-btn">Lights</a>
-            </div>
-            </div>
 
             <div id="menu" class="screen">
                 <p class="menu-text"><a id="resume" href="#">Resume</a></p>
@@ -197,7 +97,6 @@
                     <p id="keys-note"></p>
                     <button type="button" id="keys-reset" class="touch-option">Reset keys</button>
                 </div>
-                <p class="menu-text menu-small"><a id="advanced-menu" href="#">Advanced options</a></p>
                 <p class="menu-text menu-small"><a id="about-link" href="about.html">About this project</a></p>
             </div>
 
@@ -210,10 +109,10 @@
             <div id="end-screen" class="screen"></div>
     </div>
     <!-- these need the canvas, the game and the body: loaded last -->
-    <script src="lib/touch.js?v=34"></script>
-    <script src="lib/help.js?v=34"></script>
-    <script src="lib/hud.js?v=34"></script>
-    <script src="lib/screens.js?v=34"></script>
-    <script src="lib/ctlpanel.js?v=34"></script>
+    <script src="lib/touch.js?v=36"></script>
+    <script src="lib/help.js?v=36"></script>
+    <script src="lib/hud.js?v=36"></script>
+    <script src="lib/screens.js?v=36"></script>
+    <script src="lib/ctlpanel.js?v=36"></script>
 </body>
 </html>
