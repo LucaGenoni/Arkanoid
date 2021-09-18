@@ -5,6 +5,9 @@ const STEP_SCALE = SIM_STEP * 60;
 const MAX_FRAME_TIME = 0.1;
 // length of a day/night cycle (seconds of play)
 const DAY_LENGTH = 60;
+// specular highlight of the blocks (strength, shininess): see the day/night sun in lib/controls.js
+const BLOCK_SPECULAR = 1.35;
+const BLOCK_SHINE = 24;
 // single pending animation frame shared by every game instance
 var arkanoidFrame = null;
 // most balls in play at once (multiball stops splitting here), the angle between the balls it makes
@@ -317,6 +320,9 @@ class Arkanoid {
 				u_glowTexture: { texture: setup.textures.blockGlow, sampler: setup.samplers.nearest },
 				u_glowColor: color,
 				u_glow: 0.6,
+				// glossy tops: the sun of the day/night cycle draws moving highlights on them and on the bevels
+				u_specStrength: BLOCK_SPECULAR,
+				u_shine: BLOCK_SHINE,
 			};
 			var b = setup.newObject("Block " + self.block.length, [cell.cx, cell.cy, 0], dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube);
 			b.typeBlock = cell.typeBlock;
