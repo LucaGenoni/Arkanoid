@@ -8,7 +8,7 @@ const DAY_LENGTH = 60;
 // specular highlight of the blocks (strength, shininess): see the day/night sun in lib/controls.js
 const BLOCK_SPECULAR = 1.35;
 const BLOCK_SHINE = 24;
-// single pending animation frame shared by every game instance
+// single pending animation frame shared by every game instance (Arkanoid.current is the one it serves)
 var arkanoidFrame = null;
 // most balls in play at once (multiball stops splitting here), the angle between the balls it makes
 // (degrees), seconds a caught ball waits on the bar before it is relaunched, most lives you can hold
@@ -44,11 +44,6 @@ const BREAK_PARTICLES = 22;
 const BREAK_SPEED = 0.6;
 const BAR_SPARKS = 7;
 const BAR_FLASH_DECAY = 4.5;
-// set to true to log collisions and corrections
-var DEBUG = false;
-function debugLog() {
-	if (DEBUG) console.log.apply(console, arguments);
-}
 
 class Arkanoid {
 	// opts (optional): { mode: "endless", seed } for the endless mode (lib/endless.js); campaign otherwise
@@ -83,7 +78,7 @@ class Arkanoid {
 		this.collected = {};
 		// blocks broken in this game, for the end screen
 		this.blocksBroken = 0;
-		this.on("barHit", function (e) { game.tryCatch(e.ball); game.onBarHit(e); });
+		this.on("barHit", e => { this.tryCatch(e.ball); this.onBarHit(e); });
 		this.on("blockBroken", function (e) { Fx.burst(setup.particles, e.x, e.y, e.color, BREAK_PARTICLES, BREAK_SPEED); });
 		// effects: bar flash (1 right after a hit, then dying), debris of the old level, clock of the effects
 		this.barFlash = 0;
@@ -100,12 +95,6 @@ class Arkanoid {
 		this.catchTime = null;
 
 	
-		// CREATE SHADERS
-		
-		// this.programInfo = twgl.createProgramInfo(gl, [vs, fs]);
-		// this.programInfoBLOCK = twgl.createProgramInfo(gl, [vsBLOCK, fsBLOCK]);
-		// twgl.setAttributePrefix("a_");
-
 		var dimensions, coordinate, uniform, newObj, name, uv, geometry;
 
 		// CREATE BAR
@@ -125,6 +114,7 @@ class Arkanoid {
 		};
 		newObj = setup.newObject("Bar",coordinate,dimensions,uniform, setup.shaders.lightTextureNormal, setup.geometries.bar);
 		newObj.move = 0;
+		var self = this;
 		newObj.updateLocal = function () {
 			this.uniforms.u_world = utils.multiplyMatrices(
 				utils.MakeTranslateMatrix(this.center[0], this.center[1], 0),
@@ -275,11 +265,11 @@ class Arkanoid {
 				utils.MakeScaleNuMatrix(dimensions[0], dimensions[1], dimensions[2])
 			),
 		};
-		newObj = setup.newObject("Arrow",function () { return game.ball.center;},dimensions,uniform, setup.shaders.justColor, setup.geometries.sphere );
+		newObj = setup.newObject("Arrow",() => this.ball.center,dimensions,uniform, setup.shaders.justColor, setup.geometries.sphere );
 		newObj.updateLocal = function () {
 			this.uniforms.u_world = utils.multiplyMatrices(utils.multiplyMatrices(utils.multiplyMatrices(
-				utils.MakeTranslateMatrix(game.ball.center[0], game.ball.center[1], 0),
-				utils.MakeRotateZMatrix(game.ballAngle)),
+				utils.MakeTranslateMatrix(self.ball.center[0], self.ball.center[1], 0),
+				utils.MakeRotateZMatrix(self.ballAngle)),
 				utils.MakeTranslateMatrix(this.dimensions[0], 0, 0)),
 				utils.MakeScaleNuMatrix(this.dimensions[0], this.dimensions[1], this.dimensions[2])
 			)
@@ -427,16 +417,16 @@ class Arkanoid {
 
 	// the new formation comes down; the bar can already move and aim
 	stepTransition() {
-		game.stepStarting();
-		game.transitionTime += SIM_STEP;
-		var k = Math.min(game.transitionTime / TRANSITION_TIME, 1);
+		this.stepStarting();
+		this.transitionTime += SIM_STEP;
+		var k = Math.min(this.transitionTime / TRANSITION_TIME, 1);
 		var ease = 1 - Math.pow(1 - k, 3);
-		game.formationOffset = TRANSITION_DROP * (1 - ease);
+		this.formationOffset = TRANSITION_DROP * (1 - ease);
 		if (k >= 1) {
-			game.formationOffset = 0;
-			game.syncScene();
-			game.syncCollisions();
-			game.changeState("Starting");
+			this.formationOffset = 0;
+			this.syncScene();
+			this.syncCollisions();
+			this.changeState("Starting");
 		}
 	}
 
@@ -565,31 +555,31 @@ class Arkanoid {
 		switch (Keys.actionNow(e.code)) {
 			case "menu":
 				// the one way in: the menu opens and the game pauses together (HTML Canvas/Canvas.js)
-				if (!game.isOver()) openMenu();
+				if (!this.isOver()) openMenu();
 				break;
 			// position bar
 			case "left":
-				game.held.left = true;
+				this.held.left = true;
 				break;
 			case "right":
-				game.held.right = true;
+				this.held.right = true;
 				break;
 			// starting direction ball + counter-clockwise, - clockwise
 			case "up":
-				game.held.up = true;
+				this.held.up = true;
 				break;
 			case "down":
-				game.held.down = true;
+				this.held.down = true;
 				break;
 			// start game
 			case "launch":
 				// holding the key must not release a ball that was just caught
 				if (e.repeat) break;
-				if (game.state === "Starting") game.changeState("Playing");
-				else if (game.state === "Playing") game.releaseCaught();
+				if (this.state === "Starting") this.changeState("Playing");
+				else if (this.state === "Playing") this.releaseCaught();
 				break;
 		}
-		game.updateMoves();
+		this.updateMoves();
 	}
 
 	keyUp(e) {
@@ -621,14 +611,14 @@ class Arkanoid {
 	// slowing down on the last step so it stops exactly under the finger
 	applyTouch() {
 		// hold mode: the finger gives the speed directly (-1..1)
-		if (game.touchSteer !== null && game.touchSteer !== undefined) {
-			game.bar.move = game.touchSteer;
+		if (this.touchSteer !== null && this.touchSteer !== undefined) {
+			this.bar.move = this.touchSteer;
 			return;
 		}
-		if (game.touchBarX === null) return;
-		var step = game.velocityBar * STEP_SCALE;
-		var m = (game.touchBarX - game.bar.center[0]) / step;
-		game.bar.move = Math.max(-1, Math.min(1, m));
+		if (this.touchBarX === null) return;
+		var step = this.velocityBar * STEP_SCALE;
+		var m = (this.touchBarX - this.bar.center[0]) / step;
+		this.bar.move = Math.max(-1, Math.min(1, m));
 	}
 
 	// the window lost the focus: forget the keys held down
@@ -665,55 +655,57 @@ class Arkanoid {
 	// two steps per 1/60 s, so the ball has fewer chances to skip through a block.
 	schedule() {
 		if (arkanoidFrame !== null) cancelAnimationFrame(arkanoidFrame);
+		var self = this;
 		arkanoidFrame = requestAnimationFrame(function (t) {
 			arkanoidFrame = null;
-			game.play(t);
+			// a replaced instance never runs again: only the newest one asks for frames
+			if (Arkanoid.current === self) self.play(t);
 		});
 	}
 
 	play(time) {
-		//this function must work with globals
+		// the newest instance to play owns the loop; an older one stops at its next frame
+		Arkanoid.current = this;
 		if (time === undefined) {
 			// direct call (start, resume, new life): restart the clock and wait for the next frame
-			game.lastTime = null;
-			game.accumulator = 0;
-			game.schedule();
+			this.lastTime = null;
+			this.accumulator = 0;
+			this.schedule();
 			return;
 		}
-		if (game.lastTime === null) game.lastTime = time;
+		if (this.lastTime === null) this.lastTime = time;
 		// cap the elapsed time so a hidden tab does not fast-forward the game
-		game.accumulator += Math.min((time - game.lastTime) / 1000, MAX_FRAME_TIME);
-		game.lastTime = time;
+		this.accumulator += Math.min((time - this.lastTime) / 1000, MAX_FRAME_TIME);
+		this.lastTime = time;
 
 		var VP;
-		switch (game.state) {
+		switch (this.state) {
 			case "Starting":
-				while (game.accumulator >= SIM_STEP && game.state === "Starting") {
-					game.stepStarting();
-					game.accumulator -= SIM_STEP;
+				while (this.accumulator >= SIM_STEP && this.state === "Starting") {
+					this.stepStarting();
+					this.accumulator -= SIM_STEP;
 				}
 				VP = space.getVP();
-				game.drawGame(VP);
+				this.drawGame(VP);
 				break;
 			case "Playing":
-				while (game.accumulator >= SIM_STEP && game.state === "Playing") {
-					game.accumulator -= SIM_STEP;
+				while (this.accumulator >= SIM_STEP && this.state === "Playing") {
+					this.accumulator -= SIM_STEP;
 					// a lost life restarts the loop by itself
-					if (!game.stepPlaying()) return;
+					if (!this.stepPlaying()) return;
 				}
 				VP = space.getVP();
-				game.drawGame(VP);
+				this.drawGame(VP);
 				break;
 			case "Transition":
-				while (game.accumulator >= SIM_STEP && game.state === "Transition") {
-					game.stepTransition();
-					game.accumulator -= SIM_STEP;
+				while (this.accumulator >= SIM_STEP && this.state === "Transition") {
+					this.stepTransition();
+					this.accumulator -= SIM_STEP;
 				}
 				VP = space.getVP();
-				game.drawGame(VP);
+				this.drawGame(VP);
 				break;
 			default:
-				debugLog("Block refresh");
 				break;
 		}
 	}
@@ -729,79 +721,79 @@ class Arkanoid {
 	}
 
 	stepStarting() {
-		game.stepLight();
-		game.stepArena();
-		game.stepBarWidth();
-		game.applyTouch();
-		game.balls.forEach(function (b) { b.trail.length = 0; });
+		this.stepLight();
+		this.stepArena();
+		this.stepBarWidth();
+		this.applyTouch();
+		this.balls.forEach(function (b) { b.trail.length = 0; });
 		// update position of the bar
-		if (game.bar.move !== 0){
-			var tempChange = game.bar.center[0] + game.bar.move * game.velocityBar * STEP_SCALE;
-			if (tempChange <= -1 + game.bar.dimensions[0]) tempChange = -1 + game.bar.dimensions[0];
-			if (tempChange >= 1 - game.bar.dimensions[0]) tempChange = 1 - game.bar.dimensions[0];
-			game.bar.center[0] = tempChange;
-			game.updateSpigoliObject(game.bar);
-			game.ball.center[0] = game.bar.center[0];
-			game.arrow.updateLocal();
+		if (this.bar.move !== 0){
+			var tempChange = this.bar.center[0] + this.bar.move * this.velocityBar * STEP_SCALE;
+			if (tempChange <= -1 + this.bar.dimensions[0]) tempChange = -1 + this.bar.dimensions[0];
+			if (tempChange >= 1 - this.bar.dimensions[0]) tempChange = 1 - this.bar.dimensions[0];
+			this.bar.center[0] = tempChange;
+			this.updateSpigoliObject(this.bar);
+			this.ball.center[0] = this.bar.center[0];
+			this.arrow.updateLocal();
 		}
-		if (game.arrow.move !== 0){
-			var tempChange = game.ballAngle + game.arrow.move * STEP_SCALE;
-			if (20 < tempChange && tempChange < 160) game.ballAngle = tempChange;
-			game.arrow.updateLocal();
-			game.ball.direction = normalizeVector([Math.cos(utils.degToRad(game.ballAngle)), Math.sin(utils.degToRad(game.ballAngle)), 0]);
+		if (this.arrow.move !== 0){
+			var tempChange = this.ballAngle + this.arrow.move * STEP_SCALE;
+			if (20 < tempChange && tempChange < 160) this.ballAngle = tempChange;
+			this.arrow.updateLocal();
+			this.ball.direction = normalizeVector([Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0]);
 		}
 	}
 
 	// returns false when the last ball is lost
 	stepPlaying() {
-		var previousBarX = game.bar.center[0];
-		game.stepLight();
-		game.stepArena();
-		game.stepBarWidth();
-		game.applyTouch();
+		var previousBarX = this.bar.center[0];
+		this.stepLight();
+		this.stepArena();
+		this.stepBarWidth();
+		this.applyTouch();
 		// update position of the bar
 		// (the old check "bar moving into the ball" read ball0/ball1 before they were set,
 		// so it never fired: removed, behaviour unchanged)
-		if (game.bar.move !== 0){
-			var tempChange = game.bar.center[0] + game.bar.move * game.velocityBar * STEP_SCALE;
-			if (tempChange <= -1 + game.bar.dimensions[0]) tempChange = -1 + game.bar.dimensions[0];
-			if (tempChange >= 1 - game.bar.dimensions[0]) tempChange = 1 - game.bar.dimensions[0];
-			game.bar.center[0] = tempChange;
-			game.updateSpigoliObject(game.bar);
+		if (this.bar.move !== 0){
+			var tempChange = this.bar.center[0] + this.bar.move * this.velocityBar * STEP_SCALE;
+			if (tempChange <= -1 + this.bar.dimensions[0]) tempChange = -1 + this.bar.dimensions[0];
+			if (tempChange >= 1 - this.bar.dimensions[0]) tempChange = 1 - this.bar.dimensions[0];
+			this.bar.center[0] = tempChange;
+			this.updateSpigoliObject(this.bar);
 		}
-		game.bar.vx = (game.bar.center[0] - previousBarX) / SIM_STEP;
+		this.bar.vx = (this.bar.center[0] - previousBarX) / SIM_STEP;
 
 		//update position of each rendered power-up and check collisions
 		//(backwards, so removing one does not skip the next)
-		for (let i = game.powerup.length - 1; i >= 0; i--){
-			game.powerup[i].center[1] = game.powerup[i].center[1] - game.powerUpVelocity * STEP_SCALE;
-			if (game.powerUpCollision(game.powerup[i]) > 0) game.powerup.splice(i, 1);
-			else if (game.powerup[i].center[1] < -1 - game.powerup[i].dimensions[1]) game.powerup.splice(i, 1);
+		for (let i = this.powerup.length - 1; i >= 0; i--){
+			this.powerup[i].center[1] = this.powerup[i].center[1] - this.powerUpVelocity * STEP_SCALE;
+			if (this.powerUpCollision(this.powerup[i]) > 0) this.powerup.splice(i, 1);
+			else if (this.powerup[i].center[1] < -1 - this.powerup[i].dimensions[1]) this.powerup.splice(i, 1);
 		}
 
 		// caught balls follow the bar and share one timer (Balls.stepCatch)
-		Balls.stepCatch(game, game.bar, SIM_STEP);
+		Balls.stepCatch(this, this.bar, SIM_STEP);
 		// every ball moves on its own; backwards, so removing a lost one does not skip the next
-		for (let k = game.balls.length - 1; k >= 0; k--) {
-			if (game.balls[k].stuck) continue;
-			game.stepBall(game.balls[k]);
+		for (let k = this.balls.length - 1; k >= 0; k--) {
+			if (this.balls[k].stuck) continue;
+			this.stepBall(this.balls[k]);
 			// a cleared level replaced the balls
-			if (game.state !== "Playing") return true;
+			if (this.state !== "Playing") return true;
 		}
-		var lost = Balls.removeLost(game.balls, function (b) { return b.center[1] < -1 - b.radius * 3; });
-		lost.forEach(function (b, i) { game.emit("ballLost", { ball: b, remaining: game.balls.length + lost.length - 1 - i }); });
-		if (Balls.lifeLost(game.balls)) {
-			game.handleLifeLoss();
+		var lost = Balls.removeLost(this.balls, function (b) { return b.center[1] < -1 - b.radius * 3; });
+		lost.forEach((b, i) => { this.emit("ballLost", { ball: b, remaining: this.balls.length + lost.length - 1 - i }); });
+		if (Balls.lifeLost(this.balls)) {
+			this.handleLifeLoss();
 			return false;
 		}
 		// the alias used for the aim moves to a ball still in play (no visual effect)
-		if (game.balls.indexOf(game.ball) < 0) game.ball = game.balls[0];
-		game.playTime += SIM_STEP;
+		if (this.balls.indexOf(this.ball) < 0) this.ball = this.balls[0];
+		this.playTime += SIM_STEP;
 		// timed power-ups run only while playing
-		if (game.mods.tick(SIM_STEP)) game.refreshParams();
+		if (this.mods.tick(SIM_STEP)) this.refreshParams();
 		// every ball samples its own trail
-		if (++game.trailTick % 2 === 0) {
-			game.balls.forEach(function (b) {
+		if (++this.trailTick % 2 === 0) {
+			this.balls.forEach(function (b) {
 				b.trail.unshift([b.center[0], b.center[1]]);
 				if (b.trail.length > TRAIL_LENGTH) b.trail.pop();
 			});
@@ -811,8 +803,8 @@ class Arkanoid {
 
 	// moves one ball with continuous collisions (lib/physics.js) and handles what it hit
 	stepBall(ball) {
-		var bar = game.bar;
-		var speed = game.velocityBall * game.speedFactor;
+		var bar = this.bar;
+		var speed = this.velocityBall * this.speedFactor;
 		var dir = Rules.unitDirection(ball.direction);
 		var body = {
 			x: ball.center[0], y: ball.center[1],
@@ -820,8 +812,8 @@ class Arkanoid {
 			r: ball.radius, speed: speed * 60,
 		};
 		var world = {
-			walls: game.wallPlanes(),
-			blocks: game.block.map(function (b) {
+			walls: this.wallPlanes(),
+			blocks: this.block.map(function (b) {
 				return { cx: b.center[0], cy: b.center[1], hx: b.dimensions[0], hy: b.dimensions[1] };
 			}),
 			// the bar is a capsule: a body between two half circles as tall as the bar
@@ -832,31 +824,31 @@ class Arkanoid {
 		ball.direction = [body.dx, body.dy, 0];
 
 		if (events.some(function (e) { return e.type === "bar"; })) {
-			game.emit("barHit", { ball: ball, x: ball.center[0], y: ball.center[1], offset: ball.center[0] - bar.center[0] });
+			this.emit("barHit", { ball: ball, x: ball.center[0], y: ball.center[1], offset: ball.center[0] - bar.center[0] });
 		}
 
 		// blocks hit, from the last so the indices stay valid: a hit takes one hit off the block,
 		// only a block with none left breaks (and drops its power-up); indestructible ones never do
 		var hitIndex = events.filter(function (e) { return e.type === "block"; })
 			.map(function (e) { return e.index; }).sort(function (a, b) { return b - a; });
-		hitIndex.forEach(function (i) {
-			var b = game.block[i];
+		hitIndex.forEach((i) => {
+			var b = this.block[i];
 			var r = Rules.hitBlock(b.hits);
 			b.hits = r.hits;
-			game.addScore(r.points);
+			this.addScore(r.points);
 			if (r.broken) {
-				game.emit("blockBroken", { x: b.center[0], y: b.center[1], color: b.uniforms.u_color.slice(), row: b.row, type: b.typeBlock, points: r.points, ball: ball });
-				if (b.hasPowerUp) game.preparePowerUp(b.powerUpId, b.center);
-				game.block.splice(i, 1);
-				game.breaks += 1;
-				game.blocksBroken += 1;
-				game.speedFactor = Rules.speedFactor(game.breaks);
+				this.emit("blockBroken", { x: b.center[0], y: b.center[1], color: b.uniforms.u_color.slice(), row: b.row, type: b.typeBlock, points: r.points, ball: ball });
+				if (b.hasPowerUp) this.preparePowerUp(b.powerUpId, b.center);
+				this.block.splice(i, 1);
+				this.breaks += 1;
+				this.blocksBroken += 1;
+				this.speedFactor = Rules.speedFactor(this.breaks);
 			} else {
-				game.applyBlockLook(b);
+				this.applyBlockLook(b);
 			}
 		});
-		if (hitIndex.length > 0) game.kickArena(ball.direction, Math.min(hitIndex.length, 2));
-		game.checkLevelCleared();
+		if (hitIndex.length > 0) this.kickArena(ball.direction, Math.min(hitIndex.length, 2));
+		this.checkLevelCleared();
 	}
 
 	// EVENTS
@@ -981,22 +973,22 @@ class Arkanoid {
 	// the bar moves towards the new width in the simulation steps (stepBarWidth);
 	// instant is for resets
 	setBarWidth(width, instant) {
-		game.barTargetWidth = width;
-		if (instant) game.applyBarWidth(width);
+		this.barTargetWidth = width;
+		if (instant) this.applyBarWidth(width);
 	}
 
 	applyBarWidth(width) {
-		var bar = game.bar;
+		var bar = this.bar;
 		bar.dimensions[0] = width;
 		bar.center[0] = Math.min(Math.max(bar.center[0], -1 + width), 1 - width);
-		game.updateSpigoliObject(bar);
+		this.updateSpigoliObject(bar);
 	}
 
 	stepBarWidth() {
-		var target = game.barTargetWidth, width = game.bar.dimensions[0];
+		var target = this.barTargetWidth, width = this.bar.dimensions[0];
 		if (target === width) return;
 		var step = BAR_RESIZE_SPEED * SIM_STEP;
-		game.applyBarWidth(Math.abs(target - width) <= step ? target : width + Math.sign(target - width) * step);
+		this.applyBarWidth(Math.abs(target - width) <= step ? target : width + Math.sign(target - width) * step);
 	}
 
 	updateSpigoliObject(obj) {
@@ -1018,14 +1010,13 @@ class Arkanoid {
 	}
 
 	powerUpCollision(powerUp){
-		var xDistance = Math.abs(powerUp.center[0] - game.bar.center[0]) - powerUp.dimensions[0];
-		var yDistance = Math.abs(powerUp.center[1] - game.bar.center[1]) - powerUp.dimensions[1];
+		var xDistance = Math.abs(powerUp.center[0] - this.bar.center[0]) - powerUp.dimensions[0];
+		var yDistance = Math.abs(powerUp.center[1] - this.bar.center[1]) - powerUp.dimensions[1];
 		
-		if (yDistance <= game.bar.dimensions[1]){
+		if (yDistance <= this.bar.dimensions[1]){
 			// it may be a collision
-			if(xDistance <= game.bar.dimensions[0]){
-				game.collect(powerUp.powerUpId);
-				debugLog("You grabbed " + powerUp.powerUpId);
+			if(xDistance <= this.bar.dimensions[0]){
+				this.collect(powerUp.powerUpId);
 				return true;
 			}
 		}
@@ -1060,23 +1051,25 @@ class Arkanoid {
 	drawGame(VP) {
 		// the sun turns in the simulation steps (stepLight), here it is only read
 		// (only while the user has not set the direction by hand)
-		game.stepEffects();
+		this.stepEffects();
 		if (setup.sunAuto) setup.updateDayNight();
+		this.syncScene();
+		// the sun draws the depth of the arena into the shadow map first (setup.shadow)
+		setup.shadow.render(this.shadowCasters());
 		// the scene goes into the bloom buffer when bloom is on (setup.bloom), straight on the screen otherwise
 		setup.bloom.begin();
 		gl.clearColor(0, 0, 0, 1);
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-		game.syncScene();
-		setup.updateBallLights(game.balls, lightCtl.ballOn, lightCtl.ball);
-		var flash = game.barFlash;
-		game.barParts.forEach(function (p) {
+		setup.updateBallLights(this.balls, lightCtl.ballOn, lightCtl.ball);
+		var flash = this.barFlash;
+		this.barParts.forEach(function (p) {
 			p.uniforms.u_emissive = p.baseEmissive + flash * (p.colorRole === "body" ? 0.9 : 1.2);
 			p.uniforms.u_glow = flash * (p.colorRole === "body" ? 0.55 : 0.4);
 			p.uniforms.u_glowColor = hexRgb(currentTheme().bar.stripe, 1);
 		});
-		setup.drawBackground(VP, game.scene.floor.getWorld());
+		setup.drawBackground(VP, this.scene.floor.getWorld());
 
-		game.block.forEach(e => {
+		this.block.forEach(e => {
 			e.uniforms.u_world = e.node.getWorld();
 			e.uniforms.u_matrix = utils.transposeMatrix(utils.multiplyMatrices(VP, e.uniforms.u_world));
 			e.uniforms.n_matrix = utils.invertMatrix(utils.transposeMatrix(e.uniforms.u_world));
@@ -1086,7 +1079,7 @@ class Arkanoid {
 		
 		// power-ups spin while falling and pulse with their own light
 		var now = performance.now() / 1000;
-		game.powerup.forEach(p => {
+		this.powerup.forEach(p => {
 			// power-ups need their own world and normal matrices and the lights,
 			// otherwise they are lit with the values left by the last block drawn
 			p.uniforms.u_world = p.node.getWorld();
@@ -1097,7 +1090,7 @@ class Arkanoid {
 			p.uniforms = {...p.uniforms,...setup.globalsLight};
 		});
 		
-		game.sponde.forEach(e => {
+		this.sponde.forEach(e => {
 			e.uniforms.u_world = e.node.getWorld();
 			e.uniforms.c_eyePos = space._pos_cam;
 			e.uniforms.n_matrix = utils.invertMatrix(utils.transposeMatrix(e.uniforms.u_world));
@@ -1105,25 +1098,40 @@ class Arkanoid {
 			e.uniforms = {...e.uniforms,...setup.globalsLight};
 		});
 		
-		game.barParts.forEach(p => game.drawSingleObject(VP, p));
-		game.balls.forEach(b => game.drawSingleObject(VP, b));
-		twgl.drawObjectList(gl, game.sponde);
-		twgl.drawObjectList(gl, game.block);
-		twgl.drawObjectList(gl, game.powerup);
-		game.drawDebris(VP);
-		setup.drawParticles(VP, game.scene.field.getWorld());
-		setup.drawGlows(VP, game.glows());
+		this.barParts.forEach(p => this.drawSingleObject(VP, p));
+		this.balls.forEach(b => this.drawSingleObject(VP, b));
+		twgl.drawObjectList(gl, this.sponde);
+		twgl.drawObjectList(gl, this.block);
+		twgl.drawObjectList(gl, this.powerup);
+		this.drawDebris(VP);
+		setup.drawParticles(VP, this.scene.field.getWorld());
+		setup.drawGlows(VP, this.glows());
 		// bloom is added on the screen first, so the lab overlays are drawn sharp on top of it
 		setup.bloom.end();
 		// lab mode: live matrices and gizmos on top
 		if (typeof lab !== "undefined") lab.draw(VP);
-		game.schedule();
+		setup.shadow.drawInset();
+		this.schedule();
+	}
+
+	// everything that blocks the sun: world matrix and geometry of the walls, blocks, bar, balls, power-ups and
+	// the fading debris (the glows and particles are light, they cast nothing)
+	shadowCasters() {
+		var out = [];
+		var add = function (world, e) { out.push({ world: world, bufferInfo: e.bufferInfo }); };
+		this.barParts.forEach(function (p) { p.updateLocal(); add(p.uniforms.u_world, p); });
+		this.balls.forEach(function (b) { b.updateLocal(); add(b.uniforms.u_world, b); });
+		this.sponde.forEach(function (e) { add(e.node.getWorld(), e); });
+		this.block.forEach(function (e) { add(e.node.getWorld(), e); });
+		this.powerup.forEach(function (p) { add(p.node.getWorld(), p); });
+		this.debris.forEach(function (d) { if (Fx.debrisAlpha(d) > 0.3) add(d.node.getWorld(), d.block); });
+		return out;
 	}
 
 	// the old blocks of the last level, translucent while they fade (alpha blending only here)
 	drawDebris(VP) {
-		if (game.debris.length === 0) return;
-		var list = game.debris.map(function (d) {
+		if (this.debris.length === 0) return;
+		var list = this.debris.map(function (d) {
 			var e = d.block;
 			e.uniforms.u_world = d.node.getWorld();
 			e.uniforms.u_matrix = utils.transposeMatrix(utils.multiplyMatrices(VP, e.uniforms.u_world));
@@ -1153,9 +1161,7 @@ class Arkanoid {
 	// recolour what is already on the field after a theme change
 	applyTheme() {
 		var t = currentTheme();
-		this.block.forEach(function (e) {
-			game.applyBlockLook(e);
-		});
+		this.block.forEach(e => this.applyBlockLook(e));
 		this.barParts.forEach(function (p) {
 			p.uniforms.u_color = hexRgb(t.bar[p.colorRole], 1);
 		});
@@ -1165,13 +1171,13 @@ class Arkanoid {
 	// additive lights: trail and halo of the ball, dotted aim before the launch
 	glows() {
 		var list = [];
-		var sc = game.scene, r = game.ball.radius;
+		var sc = this.scene, r = this.ball.radius;
 		// world positions from the graph: trail and aim through their frames, halos on the balls
 		var trailWorld = sc.trail.getWorld(), fieldWorld = sc.field.getWorld();
 		var c = currentTheme().ball;
 		var trail = hexRgb(c.trail), halo = hexRgb(c.halo), core = hexRgb(c.core), aim = hexRgb(c.aim);
 		// every ball has its own trail and halo
-		game.balls.forEach(function (ball) {
+		this.balls.forEach(function (ball) {
 			var n = ball.trail.length;
 			for (var i = 0; i < n; i++) {
 				var k = 1 - (i + 1) / (n + 1);
@@ -1181,8 +1187,8 @@ class Arkanoid {
 			list.push({ center: b, size: r * 6, color: halo, intensity: 0.75 });
 			list.push({ center: b, size: r * 2.2, color: core, intensity: 1.0 });
 		});
-		if (game.state === "Starting") {
-			var d = game.ball.direction, c0 = game.ball.center;
+		if (this.state === "Starting") {
+			var d = this.ball.direction, c0 = this.ball.center;
 			for (var j = 0; j < 8; j++) {
 				var t = 0.08 + j * 0.055;
 				list.push({ center: transformPoint(fieldWorld, [c0[0] + d[0] * t, c0[1] + d[1] * t, 0]), size: 0.024 * (1 - j * 0.06), color: aim, intensity: 1.3 * (1 - j / 9) });
@@ -1233,7 +1239,7 @@ class Arkanoid {
 			var gameDuration = Math.max(this.playTime, 1);
 			var finalScore = this.score + Math.round(250 * this.totalBlocks / gameDuration);
 			this.resetEffects();
-			game.changeState("Won");
+			this.changeState("Won");
 			this.saveRecordIfBest(finalScore);
 			this.emit("ended", { won: true, score: finalScore, newRecord: this.newRecord });
 		}
@@ -1269,10 +1275,6 @@ class Arkanoid {
 		try { localStorage.setItem("arkanoid.record", String(score)); } catch (e) { /* storage not available */ }
 	}
 
-	recordText(score) {
-		return this.newRecord && score > 0 ? "New record!" : "Record: " + this.record;
-	}
-
 	// the window lost the focus or the tab was hidden: open the pause menu, only while playing
 	autoPause() {
 		if (this.state !== "Playing") return;
@@ -1280,8 +1282,7 @@ class Arkanoid {
 	}
 
 	handleLifeLoss() {
-		debugLog("lost a life or the game");
-		game.changeState("Pause");
+		this.changeState("Pause");
 		this.lives = Rules.livesAfterBallLost(0, this.lives);
 		this.shakeArena();
 
@@ -1294,7 +1295,6 @@ class Arkanoid {
 			this.ball.center = [0.0, this.bar.center[1] + this.ball.radius + this.bar.dimensions[1]];
 			this.aimRandomly();
 			this.arrow.updateLocal();
-			debugLog(this.ball.center,this.ball.direction);
 			this.changeState("Starting");
 			this.play();
 		}

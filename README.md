@@ -11,6 +11,7 @@ A 3D paddle-and-bricks game written from scratch in WebGL 2, born as the project
 - Three cameras: two perspective views and a true orthographic one.
 - Lab mode (`L`): live view, projection and view×projection matrices, world axes, light direction, scene graph tree.
 - Lighting: directional key light, cold fill light, arena lamp, a point light for every ball, normal and emissive maps, bloom, five colour themes and a day and night cycle on the background.
+- Shadow mapping with PCF: the midnight sun renders a depth map (orthographic, refitted to the arena every frame) and the walls, blocks, bar, balls and power-ups cast soft shadows on each other and on the floor; they dim only the sun, never the neon (`6` on/off, `7` strength, depth map inset in lab mode).
 - Swept time-of-impact collisions; every ball is equal in multiball, and a life is lost only when the last one falls.
 - Power-ups as data: one catalog row per power-up (wide and short paddle, slow and fast ball, multiball, catch, extra life), with stacking effects that expire on their own.
 - Eight hand-made levels with resistant and indestructible bricks, and an endless mode generated from a shareable seed (`?seed=abc123`).

@@ -83,6 +83,10 @@
         <div class="card"><h3>Swept collisions</h3>
             <p>The ball finds its first time of impact along each step, so it never tunnels through a brick.
                 The physics is a pure module covered by Node tests.</p></div>
+        <div class="card"><h3>Shadow mapping</h3>
+            <p>The sun renders the depth of the arena into a 2048&times;2048 texture through an orthographic projection
+                refitted every frame; the lit shaders and the floor compare against it with a 3&times;3 PCF filter. Shadows
+                dim only the sun, so the neon stays bright. Keys <kbd>6</kbd> and <kbd>7</kbd>; the lab shows the depth map.</p></div>
         <div class="card"><h3>Themes and lighting</h3>
             <p>Five colour themes, a directional light with a day and night cycle on the background,
                 an arena lamp, normal maps and emissive neon.</p></div>
