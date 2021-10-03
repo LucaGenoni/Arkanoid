@@ -8,6 +8,8 @@ const DAY_LENGTH = 60;
 // specular highlight of the blocks (strength, shininess): see the day/night sun in lib/controls.js
 const BLOCK_SPECULAR = 1.35;
 const BLOCK_SHINE = 24;
+// share of the arena lamp that reaches the walls (1 = all of it)
+const WALL_LAMP = 0.3;
 // single pending animation frame shared by every game instance (Arkanoid.current is the one it serves)
 var arkanoidFrame = null;
 // most balls in play at once (multiball stops splitting here), the angle between the balls it makes
@@ -179,6 +181,9 @@ class Arkanoid {
 						u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
 						u_glowTexture: { texture: setup.textures.wallGlow, sampler: setup.samplers.nearest },
 						u_glow: 1.0,
+						// the fixed arena lamp lights the walls only a little, so the side that faces the
+						// moving sun reads as the brighter one
+						u_lampWeight: WALL_LAMP,
 					};
 					// create barriers
 					dimensions = [dimensions[1], dimensions[0], dimensions[2]]; //updated dimensions after the transformations
@@ -200,6 +205,9 @@ class Arkanoid {
 						u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
 						u_glowTexture: { texture: setup.textures.wallGlow, sampler: setup.samplers.nearest },
 						u_glow: 1.0,
+						// the fixed arena lamp lights the walls only a little, so the side that faces the
+						// moving sun reads as the brighter one
+						u_lampWeight: WALL_LAMP,
 					};
 					// create barriers; the drawn plane sits at y = 1 + 0.01,
 					// so the collision box is centred one thickness higher
@@ -222,6 +230,9 @@ class Arkanoid {
 						u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
 						u_glowTexture: { texture: setup.textures.wallGlow, sampler: setup.samplers.nearest },
 						u_glow: 1.0,
+						// the fixed arena lamp lights the walls only a little, so the side that faces the
+						// moving sun reads as the brighter one
+						u_lampWeight: WALL_LAMP,
 					};
 					// create barriers
 					dimensions = [dimensions[1], dimensions[0], dimensions[2]]; //updated dimensions after the transformations
