@@ -48,10 +48,18 @@ const BAR_SPARKS = 7;
 const BAR_FLASH_DECAY = 4.5;
 
 class Arkanoid {
-	// opts (optional): { mode: "endless", seed } for the endless mode (lib/endless.js); campaign otherwise
+	// opts (optional): { mode: "endless", seed } for the endless mode (lib/endless.js), { mode: "levels", level }
+	// for one level played alone (lib/progress.js); campaign otherwise
 	constructor(levelIndex,velocityBall,velocityBar,opts) {
 		console.log("Preparing the game...");
-		this.mode = opts && opts.mode === "endless" ? "endless" : "campaign";
+		this.mode = opts && (opts.mode === "endless" || opts.mode === "levels") ? opts.mode : "campaign";
+		// the level a single-level game plays: an open one, level 1 otherwise
+		this.singleLevel = 0;
+		if (this.mode === "levels") {
+			var wanted = Math.floor(Number(opts.level));
+			var open = Progress.load(Progress.store(), Levels.LEVELS.length);
+			if (wanted >= 0 && wanted < Levels.LEVELS.length && Progress.isUnlocked(open, wanted)) this.singleLevel = wanted;
+		}
 		this.seed = this.mode === "endless" ? (Endless.normalizeSeed(opts.seed) || Endless.randomSeed()) : "";
 		this.velocityBall = velocityBall ? velocityBall:0.025;
 		this.velocityBar = velocityBar ? velocityBar:0.05;
@@ -288,7 +296,7 @@ class Arkanoid {
 		this.arrow = newObj;
 
 		// CREATE BLOCKS (from lib/levels.js) AND INITIALIZE POWERUPS LIST
-		this.levelIndex = levelIndex || 0;
+		this.levelIndex = this.isLevels() ? this.singleLevel : (levelIndex || 0);
 		this.formationOffset = 0;
 		this.block = [];
 		this.powerup = [];
@@ -375,6 +383,14 @@ class Arkanoid {
 		this.speedFactor = 1;
 	}
 
+	// only the campaign unlocks levels: the one now on screen was reached
+	unlockReached() {
+		if (this.mode !== "campaign") return;
+		var p = Progress.load(Progress.store(), Levels.LEVELS.length);
+		var q = Progress.reach(p, this.levelIndex);
+		if (q.unlocked !== p.unlocked) Progress.save(Progress.store(), q);
+	}
+
 	// the interface (lib/hud.js) reads the level from levelIndex; a new level also tells the listeners
 	showLevel() {
 		setup.setLevel(this.levelIndex);
@@ -382,6 +398,8 @@ class Arkanoid {
 	}
 
 	isEndless() { return this.mode === "endless"; }
+	// one level of the campaign played alone: it ends when cleared or when the lives run out
+	isLevels() { return this.mode === "levels"; }
 
 	// the level at an index: a hand-made one, or the generated one at that depth (depth = index + 1)
 	levelFor(index) {
@@ -391,6 +409,7 @@ class Arkanoid {
 	// cleared a level that is not the last: keep score and lives, bring the next one down
 	startNextLevel() {
 		this.levelIndex += 1;
+		this.unlockReached();
 		this.powerup = [];
 		this.resetEffects();
 		this.resetProgression();
@@ -486,7 +505,10 @@ class Arkanoid {
 		var wallPose = { "LEFT Barrier": [-1, 0, 90], "TOP Barrier": [0, 1, 0], "RIGHT Barrier": [1, 0, -90] };
 		this.sponde.forEach(function (w) {
 			var p = wallPose[w.name];
-			w.node = sc.walls.add(new Node(w.name)).setT(p[0], p[1], -0.1).setR(0, 0, p[2]).setS(1, 0.01, 0.5);
+			// the panels sit 0.01 outside the field and are 2% longer than it, so they overlap at the
+			// corners, and they start just below the floor (z -0.105): no seam lets the sun through and
+			// the shadows stay closed (the visible top edge stays at z 0.4, collisions are separate)
+			w.node = sc.walls.add(new Node(w.name)).setT(p[0], p[1], -0.115).setR(0, 0, p[2]).setS(1.02, 0.01, 0.515);
 		});
 		sc.field = sc.root.add(new Node("Field"));
 		sc.formation = sc.field.add(new Node("Formation"));
@@ -1244,7 +1266,7 @@ class Arkanoid {
 	// the level is cleared when no breakable block is left (indestructible ones are ignored)
 	checkLevelCleared() {
 		if (Rules.breakableCount(this.block) > 0 || this.isOver()) return;
-		if (this.isEndless() || this.levelIndex < Levels.LEVELS.length - 1) {
+		if (this.isEndless() || (!this.isLevels() && this.levelIndex < Levels.LEVELS.length - 1)) {
 			this.startNextLevel();
 		} else {
 			var gameDuration = Math.max(this.playTime, 1);
@@ -1266,6 +1288,7 @@ class Arkanoid {
 				this.recordDepth = r.depth;
 				return r.score;
 			}
+			if (this.isLevels()) return Progress.bestOf(Progress.load(Progress.store(), Levels.LEVELS.length), this.singleLevel);
 			return Rules.parseRecord(localStorage.getItem("arkanoid.record"));
 		}
 		catch (e) { return 0; }
@@ -1278,6 +1301,13 @@ class Arkanoid {
 			this.record = u.score;
 			this.recordDepth = u.depth;
 			try { localStorage.setItem("arkanoid.record.endless", JSON.stringify({ score: u.score, depth: u.depth })); } catch (e) { /* storage not available */ }
+			return;
+		}
+		if (this.isLevels()) {
+			// read again so a second tab's progress is not overwritten
+			var r = Progress.recordBest(Progress.load(Progress.store(), Levels.LEVELS.length), this.singleLevel, score);
+			this.newRecord = r.beaten;
+			if (r.beaten) { this.record = Math.floor(score); Progress.save(Progress.store(), r.progress); }
 			return;
 		}
 		this.newRecord = score > this.record;

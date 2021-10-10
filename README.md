@@ -15,6 +15,7 @@ A 3D paddle-and-bricks game written from scratch in WebGL 2, born as the project
 - Swept time-of-impact collisions; every ball is equal in multiball, and a life is lost only when the last one falls.
 - Power-ups as data: one catalog row per power-up (wide and short paddle, slow and fast ball, multiball, catch, extra life), with stacking effects that expire on their own.
 - Eight hand-made levels with resistant and indestructible bricks, and an endless mode generated from a shareable seed (`?seed=abc123`).
+- A Levels mode to replay any unlocked level alone, with a record per level; levels unlock as you reach them in the campaign.
 - HUD, start and end screens, rebindable game keys, keyboard and touch controls.
 - The rules, the physics, the power-ups, the key bindings and the level generator are pure modules tested with Node: `node --test test/`.
 
