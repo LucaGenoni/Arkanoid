@@ -347,6 +347,7 @@ body.lab #lab-panel, body.lab #lab-graph { pointer-events: auto; overflow-y: aut
 
 #toolbox { display: flex; align-items: center; gap: 0.6rem; }
 #ctl-button,
+#mute-button,
 #help-button {
     font-size: 2rem;
     color: var(--ink);
@@ -365,7 +366,9 @@ body.lab #lab-panel, body.lab #lab-graph { pointer-events: auto; overflow-y: aut
     border-radius: 50%;
     box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.6);
 }
-#ctl-button:hover, #help-button:hover { color: rgb(var(--accent-rgb)); }
+#ctl-button:hover, #help-button:hover, #mute-button:hover { color: rgb(var(--accent-rgb)); }
+#mute-button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#mute-button.muted { opacity: 0.6; }
 
 /* help overlay */
 #help {
@@ -455,7 +458,7 @@ body.touch #hint { display: none !important; }
 
 /* phones and small windows */
 @media (max-width: 760px), (max-height: 520px) {
-    #menu-gear, #ctl-button { font-size: 1.8rem; }
+    #menu-gear, #ctl-button, #mute-button { font-size: 1.8rem; }
     .menu-text { font-size: 1.4rem; }
     .menu-small { font-size: 0.95rem; margin-top: 1rem; }
     .theme-option { padding: 0.4rem 0.5rem; font-size: 0.75rem; }
@@ -717,3 +720,12 @@ body.touch #keys-picker { display: none; }
 .level-option .level-name b { color: rgb(var(--accent2-rgb)); }
 .level-option.locked { opacity: 0.6; cursor: not-allowed; border-style: dashed; }
 .level-option .level-lock { font-size: 1rem; }
+
+/* audio section of the menu: three volume sliders */
+#audio-list { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(22rem, 92vw); margin-bottom: 1rem; }
+.audio-row { display: grid; grid-template-columns: 5.5rem 1fr 2.6rem; align-items: center; gap: 0.8rem; min-height: 40px; font-family: var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.9rem; text-align: left; }
+.audio-row input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--neon-cyan); cursor: pointer; }
+.audio-value { font: 700 0.95rem monospace; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px), (max-height: 520px) {
+    .audio-row { font-size: 0.8rem; grid-template-columns: 4.6rem 1fr 2.4rem; gap: 0.6rem; }
+}

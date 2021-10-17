@@ -408,6 +408,7 @@ class Arkanoid {
 
 	// cleared a level that is not the last: keep score and lives, bring the next one down
 	startNextLevel() {
+		this.emit("levelCleared", { index: this.levelIndex });
 		this.levelIndex += 1;
 		this.unlockReached();
 		this.powerup = [];
@@ -668,6 +669,7 @@ class Arkanoid {
 		if (newState === "Pause" && this.state === "Pause") return;
 		this.previousState = this.state;
 		this.state = newState;
+		if (newState === "Playing" && this.previousState === "Starting") this.emit("launch", {});
 		// the controls hint is shown only while aiming
 		$("#hint").toggle(newState === "Starting" && !(typeof help !== "undefined" && help.isTouch));
 	}
@@ -805,7 +807,7 @@ class Arkanoid {
 		}
 
 		// caught balls follow the bar and share one timer (Balls.stepCatch)
-		Balls.stepCatch(this, this.bar, SIM_STEP);
+		if (Balls.stepCatch(this, this.bar, SIM_STEP)) this.emit("release", {});
 		// every ball moves on its own; backwards, so removing a lost one does not skip the next
 		for (let k = this.balls.length - 1; k >= 0; k--) {
 			if (this.balls[k].stuck) continue;
@@ -856,6 +858,9 @@ class Arkanoid {
 		ball.center[0] = body.x; ball.center[1] = body.y;
 		ball.direction = [body.dx, body.dy, 0];
 
+		events.forEach((e) => {
+			if (e.type === "wall") this.emit("wallBounce", { ball: ball, x: ball.center[0], y: ball.center[1] });
+		});
 		if (events.some(function (e) { return e.type === "bar"; })) {
 			this.emit("barHit", { ball: ball, x: ball.center[0], y: ball.center[1], offset: ball.center[0] - bar.center[0] });
 		}
@@ -877,6 +882,7 @@ class Arkanoid {
 				this.blocksBroken += 1;
 				this.speedFactor = Rules.speedFactor(this.breaks);
 			} else {
+				this.emit("blockHit", { x: b.center[0], y: b.center[1], row: b.row, type: b.typeBlock, steel: r.hits === Infinity, hits: r.hits, ball: ball });
 				this.applyBlockLook(b);
 			}
 		});
@@ -892,6 +898,14 @@ class Arkanoid {
 	//   "blockBroken" a block broke: { x, y, color, row, type, points, ball } (field space)
 	//   "ballLost"    a ball fell: { ball, remaining } (remaining 0: the life is lost)
 	//   "levelStart"  a new level began: { index, name }
+	//   "blockHit"    a block took a hit and stays: { x, y, row, type, steel, hits, ball } (steel: indestructible)
+	//   "wallBounce"  a ball bounced on a side or top wall: { ball, x, y }
+	//   "launch"      the ball was launched from the aiming phase: {}
+	//   "catch"       the bar caught a ball: { ball }
+	//   "release"     the caught balls were let go: {}
+	//   "lifeLost"    the last ball fell and a life is gone: { lives } (lives left, 0 = the game ends)
+	//   "levelCleared" the last breakable block of a level broke: { index }
+	//   "newRecord"   the game ended with a new best score: { score }
 	//   "ended"       the game is over: { won, score, newRecord } (score is the final one)
 	// game.activePowerUps() lists the timed power-ups running now:
 	//   [{ id, name, good, symbol, remaining, duration }] (seconds)
@@ -976,12 +990,14 @@ class Arkanoid {
 	// where it hit. One timer, started by the first catch and not restarted by the others, releases all
 	// the caught balls after CATCH_SECONDS; Space / swipe up or the end of the effect do it too.
 	tryCatch(ball) {
-		Balls.tryCatch(this, ball, this.bar, this.mods.value("catch", 0) > 0, CATCH_SECONDS);
+		if (Balls.tryCatch(this, ball, this.bar, this.mods.value("catch", 0) > 0, CATCH_SECONDS)) this.emit("catch", { ball: ball });
 	}
 
 	// releases every caught ball; true when there was one
 	releaseCaught() {
-		return Balls.releaseAll(this);
+		var any = Balls.releaseAll(this);
+		if (any) this.emit("release", {});
+		return any;
 	}
 
 	hasCaught() {
@@ -1274,6 +1290,8 @@ class Arkanoid {
 			this.resetEffects();
 			this.changeState("Won");
 			this.saveRecordIfBest(finalScore);
+			this.emit("levelCleared", { index: this.levelIndex });
+			if (this.newRecord && finalScore > 0) this.emit("newRecord", { score: finalScore });
 			this.emit("ended", { won: true, score: finalScore, newRecord: this.newRecord });
 		}
 	}
@@ -1325,6 +1343,7 @@ class Arkanoid {
 	handleLifeLoss() {
 		this.changeState("Pause");
 		this.lives = Rules.livesAfterBallLost(0, this.lives);
+		this.emit("lifeLost", { lives: this.lives });
 		this.shakeArena();
 
 		//handling cases where the player still has a life left
@@ -1347,6 +1366,7 @@ class Arkanoid {
 			this.ball.center = [this.bar.center[0], this.bar.center[1] + this.ball.radius + this.bar.dimensions[1]];
 			this.changeState("Lost");
 			this.saveRecordIfBest(this.score);
+			if (this.newRecord && this.score > 0) this.emit("newRecord", { score: this.score });
 			// the loop stops here: leave the arena at rest
 			this.fx = { tiltX: 0, tiltY: 0, vX: 0, vY: 0, shake: 0, offX: 0, offY: 0 };
 			this.emit("ended", { won: false, score: this.score, newRecord: this.newRecord });

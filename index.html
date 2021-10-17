@@ -5,32 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=48">
+    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=49">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
     <script>var ASSET_BASE = "HTML Canvas/";</script>
     <script src="lib/m4.js"></script>
     <script src="lib/twgl-full.min4.js"></script>
-    <script src="lib/utils.js?v=48"></script>
-    <script src="lib/themes.js?v=48"></script>
-    <script src="lib/scenegraph.js?v=48"></script>
-    <script src="lib/fx.js?v=48"></script>
-    <script src="lib/shadow.js?v=48"></script>
-    <script src="lib/setup.js?v=48"></script>
-    <script src="lib/ourUtils.js?v=48"></script>
-    <script src="lib/physics.js?v=48"></script>
-    <script src="lib/levels.js?v=48"></script>
-    <script src="lib/progress.js?v=48"></script>
-    <script src="lib/endless.js?v=48"></script>
-    <script src="lib/rules.js?v=48"></script>
-    <script src="lib/balls.js?v=48"></script>
-    <script src="lib/keys.js?v=48"></script>
-    <script src="lib/powerups.js?v=48"></script>
-    <script src="gameModel.js?v=48"></script>
-    <script src="HTML Canvas/Canvas.js?v=48"></script>
-    <script src="lib/spaces.js?v=48"></script>
-    <script src="lib/lab.js?v=48"></script>
-    <script src="lib/controls.js?v=48"></script>
-    <script src="lib/input.js?v=48"></script>
+    <script src="lib/utils.js?v=49"></script>
+    <script src="lib/themes.js?v=49"></script>
+    <script src="lib/scenegraph.js?v=49"></script>
+    <script src="lib/fx.js?v=49"></script>
+    <script src="lib/shadow.js?v=49"></script>
+    <script src="lib/setup.js?v=49"></script>
+    <script src="lib/ourUtils.js?v=49"></script>
+    <script src="lib/physics.js?v=49"></script>
+    <script src="lib/levels.js?v=49"></script>
+    <script src="lib/progress.js?v=49"></script>
+    <script src="lib/endless.js?v=49"></script>
+    <script src="lib/rules.js?v=49"></script>
+    <script src="lib/balls.js?v=49"></script>
+    <script src="lib/keys.js?v=49"></script>
+    <script src="lib/powerups.js?v=49"></script>
+    <script src="lib/sounds.js?v=49"></script>
+    <script src="lib/music.js?v=49"></script>
+    <script src="lib/themeaudio.js?v=49"></script>
+    <script src="lib/audioprefs.js?v=49"></script>
+    <script src="lib/audio.js?v=49"></script>
+    <script src="gameModel.js?v=49"></script>
+    <script src="HTML Canvas/Canvas.js?v=49"></script>
+    <script src="lib/spaces.js?v=49"></script>
+    <script src="lib/lab.js?v=49"></script>
+    <script src="lib/controls.js?v=49"></script>
+    <script src="lib/input.js?v=49"></script>
     
     <link href="img/icon.png" rel="icon" type="image/png">
 
@@ -57,6 +62,7 @@
                 <span id="menu-gear" class="material-icons" title="Menu">&#xe8b8;</span>
                 <span id="ctl-button" class="material-icons" title="Controls">&#xe429;</span>
                 <span id="help-button" title="Help">?</span>
+                <span id="mute-button" class="material-icons" title="Sound is on" role="button">&#xe050;</span>
             </div>
             
             <div id="hud">
@@ -86,6 +92,10 @@
                     <p class="menu-text menu-small">Theme</p>
                     <div id="theme-list"></div>
                 </div>
+                <div id="audio-picker">
+                    <p class="menu-text menu-small">Audio</p>
+                    <div id="audio-list"></div>
+                </div>
                 <div id="touch-picker">
                     <p class="menu-text menu-small">Touch controls</p>
                     <div id="touch-list">
@@ -111,10 +121,11 @@
             <div id="end-screen" class="screen"></div>
     </div>
     <!-- these need the canvas, the game and the body: loaded last -->
-    <script src="lib/touch.js?v=48"></script>
-    <script src="lib/help.js?v=48"></script>
-    <script src="lib/hud.js?v=48"></script>
-    <script src="lib/screens.js?v=48"></script>
-    <script src="lib/ctlpanel.js?v=48"></script>
+    <script src="lib/touch.js?v=49"></script>
+    <script src="lib/help.js?v=49"></script>
+    <script src="lib/hud.js?v=49"></script>
+    <script src="lib/screens.js?v=49"></script>
+    <script src="lib/ctlpanel.js?v=49"></script>
+    <script src="lib/audioui.js?v=49"></script>
 </body>
 </html>
