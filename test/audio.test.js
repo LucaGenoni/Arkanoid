@@ -6,6 +6,10 @@ const assert = require("node:assert");
 const A = require("../lib/audio.js");
 const M = require("../lib/music.js");
 const S = require("../lib/sounds.js");
+const T = require("../lib/themeaudio.js");
+
+// the songs the default theme (neon) plays as "main" and "calm"
+const played = (name) => M.themed(name, T.palette("neon").music, "neon");
 
 function param(v) {
 	const p = { value: v };
@@ -168,19 +172,18 @@ test("music scheduling: notes are scheduled ahead of the clock, only a look-ahea
 
 test("the loop is seamless: the next pass is scheduled before the current one ends, and nothing is lost or doubled", () => {
 	const { engine, tick } = rig();
-	const song = M.song("main");
+	const song = played("main");
 	engine.setMusic("main", false);
 	const start = engine.musicState.loopStart;
 	for (let i = 0; i < Math.ceil((song.loopDuration * 2 + 1) / 0.025); i++) tick(0.025);
 	const log = engine.debug.log.filter((e) => e.kind === "music");
-	const perLoop = song.events.length;
-	assert.ok(log.length >= perLoop * 2);
-	for (let i = 0; i < perLoop * 2; i++) {
-		const loop = Math.floor(i / perLoop), e = song.events[i % perLoop];
-		assert.ok(Math.abs(log[i].at - (start + loop * song.loopDuration + e.time)) < 1e-9, "event " + i + " is on the grid");
-	}
+	// every track plays at the default intensity; the second pass is the varied one
+	const want = M.passEvents(song, 0).map((e) => start + e.time).concat(M.passEvents(song, 1).map((e) => start + song.loopDuration + e.time));
+	assert.ok(log.length >= want.length);
+	want.forEach((at, i) => assert.ok(Math.abs(log[i].at - at) < 1e-9, "event " + i + " is on the grid"));
+	assert.strictEqual(log[want.length - 1].pass, 1);
 	// the first note of the second pass was handed over before the first pass was over
-	const firstOfSecond = log[perLoop];
+	const firstOfSecond = log[M.passEvents(song, 0).length];
 	assert.ok(firstOfSecond.now < start + song.loopDuration, "scheduled in the first pass");
 	assert.ok(firstOfSecond.at - firstOfSecond.now > 0);
 	assert.ok(firstOfSecond.at - (start + song.loopDuration) < 1e-9);
@@ -188,9 +191,9 @@ test("the loop is seamless: the next pass is scheduled before the current one en
 
 test("pause stops scheduling; resume starts again at the beginning of the bar it was in", () => {
 	const { engine, tick } = rig();
-	const song = M.song("main");
+	const song = played("main");
 	engine.setMusic("main", false);
-	for (let i = 0; i < Math.ceil(6 / 0.025); i++) tick(0.025);    // about 6 s: bar 2 (a bar is 2.26 s)
+	for (let i = 0; i < Math.ceil(6 / 0.025); i++) tick(0.025);    // about 6 s: bar 2 (a bar is 2.14 s)
 	const start = engine.musicState.loopStart;
 	const pos = (engine.ctx.currentTime - start) % song.loopDuration;
 	const bar = Math.floor(pos / song.barDur);
@@ -241,8 +244,8 @@ test("music is wanted before the unlock and starts when the context exists", () 
 
 test("renderMusic schedules a stretch of the song at once, looping", () => {
 	const { engine } = rig();
-	const song = M.song("calm");
+	const song = played("calm");
 	const n = engine.renderMusic("calm", song.loopDuration * 2);
-	assert.strictEqual(n, song.events.length * 2);
+	assert.strictEqual(n, M.passEvents(song, 0).length + M.passEvents(song, 1).length);
 	assert.strictEqual(engine.renderMusic("nope", 5), 0);
 });
