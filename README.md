@@ -14,11 +14,13 @@ A 3D paddle-and-bricks game written from scratch in WebGL 2, born as the project
 - Shadow mapping with PCF: the midnight sun renders a depth map (orthographic, refitted to the arena every frame) and the walls, blocks, bar, balls and power-ups cast soft shadows on each other and on the floor; they dim only the sun, never the neon (`6` on/off, `7` strength, depth map inset in lab mode).
 - Swept time-of-impact collisions; every ball is equal in multiball, and a life is lost only when the last one falls.
 - Power-ups as data: one catalog row per power-up (wide and short paddle, slow and fast ball, multiball, catch, extra life), with stacking effects that expire on their own.
-- Eight hand-made levels with resistant and indestructible bricks, and an endless mode generated from a shareable seed (`?seed=abc123`).
-- A Levels mode to replay any unlocked level alone, with a record per level; levels unlock as you reach them in the campaign.
+- A campaign that never ends: eight hand-made levels with resistant and indestructible bricks, then generated levels (9, 10, ...) that keep getting denser and tougher until the generator's caps. The campaign seed is fixed, so the generated levels are the same for everyone and records can be compared; Endless is the place for other seeds. The record keeps the best score and the best level reached.
+- An Endless mode as a seed challenge: generated levels only, from a shareable seed (`?seed=abc123`).
+- A Levels mode to replay any of the eight hand-made levels alone, with a record per level; levels unlock as you reach them in the campaign.
+- An anti-loop rule in the physics: a ball that goes 15 seconds or 40 wall and steel bounces without touching the bar or a breakable block is turned by a few degrees, so it cannot bounce for ever between steel blocks and walls.
 - Sound effects and music synthesised at runtime with the Web Audio API from hand-written data and a text score; no audio files, no libraries; every colour theme has its own sound palette (volumes in the menu, `8` mutes).
 - HUD, start and end screens, rebindable game keys, keyboard and touch controls.
-- The rules, the physics, the power-ups, the key bindings and the level generator are pure modules tested with Node: `node --test test/`.
+- The rules, the physics, the power-ups, the key bindings and the level generator are pure modules tested with Node: `node --test test/`. The tests include a reachability check of every breakable brick (hand-made levels and levels 9 to 40 of 100 campaign seeds) and a headless auto-player that clears the hand-made and generated levels with the same physics and block rules as the game (`lib/sim.js`).
 
 Run locally with any static server from the repository root, for example `python -m http.server`, then open `http://localhost:8000/`.
 

@@ -49,7 +49,8 @@ const BAR_FLASH_DECAY = 4.5;
 
 class Arkanoid {
 	// opts (optional): { mode: "endless", seed } for the endless mode (lib/endless.js), { mode: "levels", level }
-	// for one level played alone (lib/progress.js); campaign otherwise
+	// for one level played alone (lib/progress.js); campaign otherwise (the same generated levels for everyone, Endless.CAMPAIGN_SEED)
+	// (random when missing) that decides the generated levels after the hand-made ones
 	constructor(levelIndex,velocityBall,velocityBar,opts) {
 		console.log("Preparing the game...");
 		this.mode = opts && (opts.mode === "endless" || opts.mode === "levels") ? opts.mode : "campaign";
@@ -61,6 +62,8 @@ class Arkanoid {
 			if (wanted >= 0 && wanted < Levels.LEVELS.length && Progress.isUnlocked(open, wanted)) this.singleLevel = wanted;
 		}
 		this.seed = this.mode === "endless" ? (Endless.normalizeSeed(opts.seed) || Endless.randomSeed()) : "";
+		this.masterSeed = this.mode === "campaign" ? Endless.CAMPAIGN_SEED : "";
+		this.generated = {};
 		this.velocityBall = velocityBall ? velocityBall:0.025;
 		this.velocityBar = velocityBar ? velocityBar:0.05;
 		this.previousState = "Pause";
@@ -75,6 +78,7 @@ class Arkanoid {
 		this.score = 0;
 		// best score saved in localStorage, shown on the end screens
 		this.recordDepth = 0;
+		this.recordLevel = 0;
 		this.record = this.loadRecord();
 		this.lives = 3;
 		this.pity = 0;
@@ -387,7 +391,8 @@ class Arkanoid {
 	unlockReached() {
 		if (this.mode !== "campaign") return;
 		var p = Progress.load(Progress.store(), Levels.LEVELS.length);
-		var q = Progress.reach(p, this.levelIndex);
+		// the levels after the hand-made ones are not in the Levels mode: at most the last hand-made one opens
+		var q = Progress.reach(p, Math.min(this.levelIndex, Levels.LEVELS.length - 1));
 		if (q.unlocked !== p.unlocked) Progress.save(Progress.store(), q);
 	}
 
@@ -401,9 +406,14 @@ class Arkanoid {
 	// one level of the campaign played alone: it ends when cleared or when the lives run out
 	isLevels() { return this.mode === "levels"; }
 
-	// the level at an index: a hand-made one, or the generated one at that depth (depth = index + 1)
+	// the level at an index: a hand-made one; in the endless mode the generated one at that depth
+	// (depth = index + 1); in the campaign, after the hand-made ones, a generated one of this run
+	// (Endless.campaignLevel, kept so the interface can ask for it every frame)
 	levelFor(index) {
-		return this.isEndless() ? Endless.generateLevel(this.seed, index + 1) : Levels.LEVELS[index];
+		if (this.isEndless()) return Endless.generateLevel(this.seed, index + 1);
+		if (index < Levels.LEVELS.length) return Levels.LEVELS[index];
+		if (!this.generated[index]) this.generated[index] = Endless.campaignLevel(this.masterSeed, index + 1, Levels.LEVELS.length);
+		return this.generated[index];
 	}
 
 	// cleared a level that is not the last: keep score and lives, bring the next one down
@@ -849,12 +859,15 @@ class Arkanoid {
 		var world = {
 			walls: this.wallPlanes(),
 			blocks: this.block.map(function (b) {
-				return { cx: b.center[0], cy: b.center[1], hx: b.dimensions[0], hy: b.dimensions[1] };
+				return { cx: b.center[0], cy: b.center[1], hx: b.dimensions[0], hy: b.dimensions[1], hits: b.hits };
 			}),
 			// the bar is a capsule: a body between two half circles as tall as the bar
 			bar: { cx: bar.center[0], cy: bar.center[1], a: Math.max(bar.dimensions[0] - bar.dimensions[1], 0.001), R: bar.dimensions[1], vx: bar.vx },
 		};
-		var events = Physics.moveBall(body, speed * STEP_SCALE, world);
+		// physics, block hit rules and the anti-loop guard are one pure step (lib/sim.js)
+		if (!ball.guard) ball.guard = Physics.newGuard();
+		var step = Sim.stepBall(body, world, speed * STEP_SCALE, ball.guard, SIM_STEP);
+		var events = step.events;
 		ball.center[0] = body.x; ball.center[1] = body.y;
 		ball.direction = [body.dx, body.dy, 0];
 
@@ -867,11 +880,10 @@ class Arkanoid {
 
 		// blocks hit, from the last so the indices stay valid: a hit takes one hit off the block,
 		// only a block with none left breaks (and drops its power-up); indestructible ones never do
-		var hitIndex = events.filter(function (e) { return e.type === "block"; })
-			.map(function (e) { return e.index; }).sort(function (a, b) { return b - a; });
-		hitIndex.forEach((i) => {
+		var hitIndex = step.hits;
+		hitIndex.forEach((h) => {
+			var i = h.index, r = h.result;
 			var b = this.block[i];
-			var r = Rules.hitBlock(b.hits);
 			b.hits = r.hits;
 			this.addScore(r.points);
 			if (r.broken) {
@@ -1282,7 +1294,8 @@ class Arkanoid {
 	// the level is cleared when no breakable block is left (indestructible ones are ignored)
 	checkLevelCleared() {
 		if (Rules.breakableCount(this.block) > 0 || this.isOver()) return;
-		if (this.isEndless() || (!this.isLevels() && this.levelIndex < Levels.LEVELS.length - 1)) {
+		// the campaign and the endless mode never end by winning: only a single level can be won
+		if (!this.isLevels()) {
 			this.startNextLevel();
 		} else {
 			var gameDuration = Math.max(this.playTime, 1);
@@ -1297,7 +1310,7 @@ class Arkanoid {
 	}
 
 	// best score, kept in localStorage (it may be unavailable: then it only lasts for the session).
-	// The campaign keeps a number in arkanoid.record; the endless mode keeps { score, depth } in
+	// The campaign keeps the best score in arkanoid.record and the best level in arkanoid.record.level; the endless mode keeps { score, depth } in
 	// arkanoid.record.endless (lib/endless.js), apart.
 	loadRecord() {
 		try {
@@ -1307,6 +1320,8 @@ class Arkanoid {
 				return r.score;
 			}
 			if (this.isLevels()) return Progress.bestOf(Progress.load(Progress.store(), Levels.LEVELS.length), this.singleLevel);
+			// campaign: the score in arkanoid.record, the best level reached in arkanoid.record.level
+			this.recordLevel = Rules.parseRecord(localStorage.getItem("arkanoid.record.level"));
 			return Rules.parseRecord(localStorage.getItem("arkanoid.record"));
 		}
 		catch (e) { return 0; }
@@ -1327,6 +1342,11 @@ class Arkanoid {
 			this.newRecord = r.beaten;
 			if (r.beaten) { this.record = Math.floor(score); Progress.save(Progress.store(), r.progress); }
 			return;
+		}
+		var reached = this.levelIndex + 1;
+		if (reached > this.recordLevel) {
+			this.recordLevel = reached;
+			try { localStorage.setItem("arkanoid.record.level", String(reached)); } catch (e) { /* storage not available */ }
 		}
 		this.newRecord = score > this.record;
 		if (!this.newRecord) return;
