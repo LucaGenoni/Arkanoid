@@ -18,7 +18,7 @@ A 3D paddle-and-bricks game written from scratch in WebGL 2, born as the project
 - An Endless mode as a seed challenge: generated levels only, from a shareable seed (`?seed=abc123`).
 - A Levels mode to replay any of the eight hand-made levels alone, with a record per level; levels unlock as you reach them in the campaign.
 - An anti-loop rule in the physics: a ball that goes 15 seconds or 40 wall and steel bounces without touching the bar or a breakable block is turned by a few degrees, so it cannot bounce for ever between steel blocks and walls.
-- Sound effects and music synthesised at runtime with the Web Audio API from hand-written data and a text score; no audio files, no libraries; every colour theme has its own sound palette (volumes in the menu, `8` mutes).
+- Sound effects and music synthesised at runtime with the Web Audio API from hand-written data and a text score; no audio files, no libraries; every colour theme has its own sound palette and song, and every level plays its own version of that song, chosen from a seed (volumes in the menu, `8` mutes).
 - HUD, start and end screens, rebindable game keys, keyboard and touch controls.
 - The rules, the physics, the power-ups, the key bindings and the level generator are pure modules tested with Node: `node --test test/`. The tests include a reachability check of every breakable brick (hand-made levels and levels 9 to 40 of 100 campaign seeds) and a headless auto-player that clears the hand-made and generated levels with the same physics and block rules as the game (`lib/sim.js`).
 

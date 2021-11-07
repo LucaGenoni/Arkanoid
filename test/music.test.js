@@ -238,9 +238,15 @@ test("the variation rules, one at a time, on a small track", () => {
 	assert.deepStrictEqual(pick(out).slice(0, 2), [[0, 2, 60], [2, 2, 62]]);
 	// the last note is the cadence: untouched
 	assert.deepStrictEqual(out[out.length - 1], ev(16, 16, 72));
-	// octave: only inside the range of the track (60..72, give or take 4)
-	out = M.varyTrack([ev(0, 16, 60), ev(16, 8, 72), ev(24, 8, 64)], Object.assign({}, base, { rules: ["octave"] }));
-	assert.deepStrictEqual(out.map((e) => e.midi), [72, 60, 64]);
+	// octave: only inside the range of the track (60..72, give or take 4), never on the first note of the section,
+	// never leaving a leap wider than an octave
+	out = M.varyTrack([ev(0, 8, 64), ev(8, 8, 60), ev(16, 8, 72), ev(24, 8, 64)], Object.assign({}, base, { rules: ["octave"] }));
+	assert.deepStrictEqual(out.map((e) => e.midi), [64, 72, 60, 64]);
+	out = M.varyTrack([ev(0, 8, 50), ev(8, 8, 62), ev(16, 16, 74)], Object.assign({}, base, { rules: ["octave"] }));
+	assert.deepStrictEqual(out.map((e) => e.midi), [50, 62, 74]);
+	// a range given for the voice is a hard limit
+	out = M.varyTrack([ev(0, 8, 64), ev(8, 8, 60), ev(16, 8, 64)], Object.assign({}, base, { rules: ["octave"], range: [55, 70] }));
+	assert.deepStrictEqual(out.map((e) => e.midi), [64, 60, 64]);
 	// rotate: the same rhythm, the pitches passed round inside the bar
 	out = M.varyTrack([ev(0, 4, 60), ev(4, 4, 64), ev(8, 4, 67), ev(12, 4, 72), ev(16, 16, 60)], Object.assign({}, base, { rules: ["rotate"] }));
 	assert.deepStrictEqual(out.map((e) => e.start), [0, 4, 8, 12, 16]);
