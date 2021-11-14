@@ -6,6 +6,7 @@ const P = require("../lib/physics.js");
 const E = require("../lib/endless.js");
 const L = require("../lib/levels.js");
 const Sim = require("../lib/sim.js");
+const T = require("../lib/campaign-table.js");
 
 const HAND = L.LEVELS.length;
 const LIMIT = 1200;   // simulated seconds
@@ -76,8 +77,8 @@ test("an auto-player clears the 8 hand-made levels at five launch angles", () =>
 	L.LEVELS.forEach((lv, i) => ANGLES.forEach((a) => run("level " + (i + 1) + " " + lv.name, lv, a)));
 });
 
-test("an auto-player clears generated campaign levels 9, 15 and 25 (30 master seeds)", () => {
-	for (let s = 0; s < 30; s++) {
+test("an auto-player clears generated campaign levels 9, 15 and 25 (10 master seeds)", () => {
+	for (let s = 0; s < 10; s++) {
 		const master = E.randomSeed(E.mulberry32(77 + s));
 		[9, 15, 25].forEach((n, k) => run(master + " level " + n, E.campaignLevel(master, n, HAND), ANGLES[(s + k) % ANGLES.length]));
 	}
@@ -90,11 +91,12 @@ test("report: slowest level and longest simulated time", () => {
 	assert.ok(results.length > 0);
 });
 
-test("the official campaign (fixed seed): sampled generated levels 9..30 are beaten by the auto-player", () => {
-	[9, 12, 16, 20, 25, 30].forEach((n) => {
-		const level = E.campaignLevel(E.CAMPAIGN_SEED, n, HAND);
-		const r = Sim.playLevel(level, { angle: 75, limit: LIMIT });
+test("the official campaign (fixed seed, baked attempts): sampled generated levels 9..2000 are beaten by the auto-player", () => {
+	[9, 12, 16, 20, 25, 30, 64, 150, 400, 777, 1234, 2000].forEach((n, k) => {
+		const level = E.campaignLevel(E.CAMPAIGN_SEED, n, HAND, T.attempt(n));
+		const r = Sim.playLevel(level, { angle: ANGLES[k % ANGLES.length], limit: LIMIT });
 		assert.ok(r.cleared, "campaign level " + n + ": " + r.left + " blocks left");
 		assert.strictEqual(r.serves, 1, "campaign level " + n + ": the bar never misses");
+		assert.ok(r.time <= 700 + 1, "campaign level " + n + ": " + r.time.toFixed(0) + " s");
 	});
 });

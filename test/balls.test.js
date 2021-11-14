@@ -66,14 +66,14 @@ test("a ball going down is not caught, nor when the effect is off", () => {
 
 test("every caught ball keeps its own contact point and follows the bar", () => {
 	const h = holder(2), b = bar(0);
-	h.balls[0].center = [-0.1, -0.87]; h.balls[1].center = [0.12, -0.86];
+	h.balls[0].center = [-0.1, -0.84]; h.balls[1].center = [0.12, -0.83];
 	B.tryCatch(h, h.balls[0], b, true, SECONDS);
 	B.tryCatch(h, h.balls[1], b, true, SECONDS);
 	b.center[0] = 0.5;
 	B.stepCatch(h, b, DT);
 	assert.ok(Math.abs(h.balls[0].center[0] - 0.4) < 1e-9);
 	assert.ok(Math.abs(h.balls[1].center[0] - 0.62) < 1e-9);
-	assert.ok(Math.abs(h.balls[1].center[1] - -0.86) < 1e-9);
+	assert.ok(Math.abs(h.balls[1].center[1] - -0.83) < 1e-9);
 });
 
 test("one timer releases all the caught balls together", () => {

@@ -27,6 +27,8 @@ const POWERUP_SIZE = [POWERUP_HALF, POWERUP_HALF, POWERUP_HALF];
 // new level: the formation comes down from this high in this many seconds
 const TRANSITION_TIME = 1.0;
 const TRANSITION_DROP = 1.4;
+// without a worker the next generated level is chosen on the page thread, this long after the "Preparing level" note shows
+const PREPARING_PAINT_MS = 120;
 // arena reactions: the Scene node tilts on block hits and shakes on a lost life
 // (only the drawing moves: collisions live in the Field space). Toggled with R.
 var arenaReactions = true;
@@ -63,7 +65,9 @@ class Arkanoid {
 		}
 		this.seed = this.mode === "endless" ? (Endless.normalizeSeed(opts.seed) || Endless.randomSeed()) : "";
 		this.masterSeed = this.mode === "campaign" ? Endless.CAMPAIGN_SEED : "";
+		// generated levels of this game, by index, once chosen (lib/levelprep.js); preparing: waiting for the next one
 		this.generated = {};
+		this.preparing = false;
 		this.velocityBall = velocityBall ? velocityBall:0.025;
 		this.velocityBar = velocityBar ? velocityBar:0.05;
 		this.previousState = "Pause";
@@ -265,7 +269,7 @@ class Arkanoid {
 		};
 		newObj = setup.newObject("Ball",coordinate,dimensions,uniform, setup.shaders.justColor, setup.geometries.sphere );
 		newObj.radius = dimensions;
-		newObj.direction = [Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0];
+		newObj.direction = this.launchDirection();
 		newObj.updateLocal = function() {
 			this.uniforms.u_world = this.meshNode.getWorld();
 		};
@@ -304,7 +308,8 @@ class Arkanoid {
 		this.formationOffset = 0;
 		this.block = [];
 		this.powerup = [];
-		this.createBlocks(this.levelFor(this.levelIndex));
+		// the first level of a game is needed now: a generated one (Endless) is chosen on this thread
+		this.createBlocks(this.levelNow(this.levelIndex));
 		this.showLevel();
 		this.totalBlocks = Rules.breakableCount(this.block);
 		// create attributes for collision detection
@@ -375,10 +380,16 @@ class Arkanoid {
 		});
 	}
 
+	// the unit direction of the launch angle; the same deterministic trigonometry as lib/sim.js (lib/dmath.js)
+	launchDirection() {
+		var d = Rules.launchDirection(this.ballAngle);
+		return normalizeVector([d[0], d[1], 0]);
+	}
+
 	// a new random launch angle, and the ball aimed that way
 	aimRandomly() {
 		this.ballAngle = Rules.launchAngle();
-		this.ball.direction = normalizeVector([Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0]);
+		this.ball.direction = this.launchDirection();
 	}
 
 	// the speed progression starts again (new life, new level)
@@ -396,24 +407,58 @@ class Arkanoid {
 		if (q.unlocked !== p.unlocked) Progress.save(Progress.store(), q);
 	}
 
-	// the interface (lib/hud.js) reads the level from levelIndex; a new level also tells the listeners
+	// the interface (lib/hud.js) reads the level from levelIndex; a new level also tells the listeners.
+	// The next generated level starts being prepared in the background now (lib/levelprep.js)
 	showLevel() {
 		setup.setLevel(this.levelIndex);
 		this.emit("levelStart", { index: this.levelIndex, name: this.levelFor(this.levelIndex).name });
+		var next = this.generatedTarget(this.levelIndex + 1);
+		if (next && !this.isLevels()) levelPrep.request(next.seed, next.depth);
 	}
 
 	isEndless() { return this.mode === "endless"; }
 	// one level of the campaign played alone: it ends when cleared or when the lives run out
 	isLevels() { return this.mode === "levels"; }
 
-	// the level at an index: a hand-made one; in the endless mode the generated one at that depth
-	// (depth = index + 1); in the campaign, after the hand-made ones, a generated one of this run
-	// (Endless.campaignLevel, kept so the interface can ask for it every frame)
-	levelFor(index) {
-		if (this.isEndless()) return Endless.generateLevel(this.seed, index + 1);
-		if (index < Levels.LEVELS.length) return Levels.LEVELS[index];
-		if (!this.generated[index]) this.generated[index] = Endless.campaignLevel(this.masterSeed, index + 1, Levels.LEVELS.length);
+	// seed and depth of the generated level at an index, null for a hand-made one: in the endless mode the
+	// depth is index + 1; in the campaign the levels after the hand-made ones come from the fixed master seed
+	generatedTarget(index) {
+		if (this.isEndless()) return { seed: this.seed, depth: index + 1 };
+		if (index < Levels.LEVELS.length) return null;
+		return LevelFilter.campaignTarget(this.masterSeed, index + 1, Levels.LEVELS.length);
+	}
+
+	// the generated level at an index with its readable name, from the level chosen by the filter
+	nameLevel(index, lv) {
+		if (!this.generated[index]) {
+			var copy = { name: lv.name, shape: lv.shape, depth: lv.depth, seed: lv.seed, rows: lv.rows.slice(), attempt: lv.attempt };
+			this.generated[index] = this.isEndless() ? copy : Endless.nameCampaignLevel(copy, this.masterSeed, index + 1);
+		}
 		return this.generated[index];
+	}
+
+	// is the level at an index ready to be played (hand-made, or generated and prepared)?
+	levelReady(index) {
+		var t = this.generatedTarget(index);
+		return !t || !!this.generated[index] || !!levelPrep.get(t.seed, t.depth);
+	}
+
+	// the level at an index: a hand-made one, or the generated one chosen by the filter (LevelFilter.selectAttempt,
+	// in the worker). The interface asks for it every frame: a generated level not ready yet gives a stand-in
+	// with no rows, and never another layout
+	levelFor(index) {
+		var t = this.generatedTarget(index);
+		if (!t) return Levels.LEVELS[index];
+		if (this.generated[index]) return this.generated[index];
+		var lv = levelPrep.get(t.seed, t.depth);
+		return lv ? this.nameLevel(index, lv) : { name: "Preparing", rows: [], preparing: true };
+	}
+
+	// the level at an index, chosen on this thread when the worker has not delivered it
+	levelNow(index) {
+		var t = this.generatedTarget(index);
+		if (!t) return Levels.LEVELS[index];
+		return this.nameLevel(index, levelPrep.now(t.seed, t.depth));
 	}
 
 	// cleared a level that is not the last: keep score and lives, bring the next one down
@@ -430,13 +475,35 @@ class Arkanoid {
 		// indestructible blocks of the cleared level are still here: the new formation replaces them
 		this.dropOldBlocks();
 		this.block = [];
+		this.transitionTime = 0;
+		this.formationOffset = TRANSITION_DROP;
+		this.changeState("Transition");
+		// the next level comes down when it is ready; until then the transition waits ("Preparing level")
+		this.preparing = !this.levelReady(this.levelIndex);
+		this.preparingSince = Date.now();
+		if (!this.preparing) this.enterLevel();
+	}
+
+	// the new formation (ready) is built above the field and starts coming down
+	enterLevel() {
+		this.preparing = false;
 		this.createBlocks(this.levelFor(this.levelIndex));
 		this.totalBlocks += Rules.breakableCount(this.block);
 		this.addBlockNodes();
 		this.transitionTime = 0;
 		this.formationOffset = TRANSITION_DROP;
 		this.showLevel();
-		this.changeState("Transition");
+	}
+
+	// waiting for the next generated level: the worker delivers it; without a worker it is chosen on this
+	// thread, after PREPARING_PAINT_MS so the "Preparing level" note has been drawn once
+	stepPreparing() {
+		if (this.levelReady(this.levelIndex)) { this.enterLevel(); return; }
+		var t = this.generatedTarget(this.levelIndex);
+		if (!levelPrep.background() && Date.now() - this.preparingSince >= PREPARING_PAINT_MS) {
+			this.levelNow(this.levelIndex);
+			this.enterLevel();
+		} else levelPrep.request(t.seed, t.depth);
 	}
 
 	// the blocks left from the cleared level (the indestructible ones) fall and fade
@@ -459,9 +526,10 @@ class Arkanoid {
 	// the new formation comes down; the bar can already move and aim
 	stepTransition() {
 		this.stepStarting();
+		if (this.preparing) { this.stepPreparing(); return; }
 		this.transitionTime += SIM_STEP;
 		var k = Math.min(this.transitionTime / TRANSITION_TIME, 1);
-		var ease = 1 - Math.pow(1 - k, 3);
+		var u = 1 - k, ease = 1 - u * u * u;
 		this.formationOffset = TRANSITION_DROP * (1 - ease);
 		if (k >= 1) {
 			this.formationOffset = 0;
@@ -572,7 +640,7 @@ class Arkanoid {
 		this.powerup.forEach(function (p) {
 			if (!p.node) p.node = new Node(p.name);
 			// tilted by the camera elevation, so one face looks at the camera and the icon reads in full
-			p.node.setT(p.center[0], p.center[1], 0).setR(space._elev, 0, 8 * Math.sin(2 * now))
+			p.node.setT(p.center[0], p.center[1], 0).setR(space._elev, 0, 8 * DMath.sin(2 * now))
 				.setS(p.dimensions[0], p.dimensions[1], p.dimensions[2]);
 		});
 		sc.powerups.setChildren(this.powerup.map(function (p) { return p.node; }));
@@ -773,10 +841,7 @@ class Arkanoid {
 		this.balls.forEach(function (b) { b.trail.length = 0; });
 		// update position of the bar
 		if (this.bar.move !== 0){
-			var tempChange = this.bar.center[0] + this.bar.move * this.velocityBar * STEP_SCALE;
-			if (tempChange <= -1 + this.bar.dimensions[0]) tempChange = -1 + this.bar.dimensions[0];
-			if (tempChange >= 1 - this.bar.dimensions[0]) tempChange = 1 - this.bar.dimensions[0];
-			this.bar.center[0] = tempChange;
+			this.bar.center[0] = Rules.moveBar(this.bar.center[0], this.bar.move * this.velocityBar * STEP_SCALE, this.bar.dimensions[0]);
 			this.updateSpigoliObject(this.bar);
 			this.ball.center[0] = this.bar.center[0];
 			this.arrow.updateLocal();
@@ -785,7 +850,7 @@ class Arkanoid {
 			var tempChange = this.ballAngle + this.arrow.move * STEP_SCALE;
 			if (20 < tempChange && tempChange < 160) this.ballAngle = tempChange;
 			this.arrow.updateLocal();
-			this.ball.direction = normalizeVector([Math.cos(utils.degToRad(this.ballAngle)), Math.sin(utils.degToRad(this.ballAngle)), 0]);
+			this.ball.direction = this.launchDirection();
 		}
 	}
 
@@ -800,10 +865,7 @@ class Arkanoid {
 		// (the old check "bar moving into the ball" read ball0/ball1 before they were set,
 		// so it never fired: removed, behaviour unchanged)
 		if (this.bar.move !== 0){
-			var tempChange = this.bar.center[0] + this.bar.move * this.velocityBar * STEP_SCALE;
-			if (tempChange <= -1 + this.bar.dimensions[0]) tempChange = -1 + this.bar.dimensions[0];
-			if (tempChange >= 1 - this.bar.dimensions[0]) tempChange = 1 - this.bar.dimensions[0];
-			this.bar.center[0] = tempChange;
+			this.bar.center[0] = Rules.moveBar(this.bar.center[0], this.bar.move * this.velocityBar * STEP_SCALE, this.bar.dimensions[0]);
 			this.updateSpigoliObject(this.bar);
 		}
 		this.bar.vx = (this.bar.center[0] - previousBarX) / SIM_STEP;
@@ -817,7 +879,7 @@ class Arkanoid {
 		}
 
 		// caught balls follow the bar and share one timer (Balls.stepCatch)
-		if (Balls.stepCatch(this, this.bar, SIM_STEP)) this.emit("release", {});
+		if (Balls.stepCatch(this, this.bar, SIM_STEP, this.wallPlanes())) this.emit("release", {});
 		// every ball moves on its own; backwards, so removing a lost one does not skip the next
 		for (let k = this.balls.length - 1; k >= 0; k--) {
 			if (this.balls[k].stuck) continue;
@@ -1041,15 +1103,14 @@ class Arkanoid {
 	applyBarWidth(width) {
 		var bar = this.bar;
 		bar.dimensions[0] = width;
-		bar.center[0] = Math.min(Math.max(bar.center[0], -1 + width), 1 - width);
+		bar.center[0] = Rules.clampBar(bar.center[0], width);
 		this.updateSpigoliObject(bar);
 	}
 
 	stepBarWidth() {
-		var target = this.barTargetWidth, width = this.bar.dimensions[0];
-		if (target === width) return;
-		var step = BAR_RESIZE_SPEED * SIM_STEP;
-		this.applyBarWidth(Math.abs(target - width) <= step ? target : width + Math.sign(target - width) * step);
+		var width = this.bar.dimensions[0];
+		if (this.barTargetWidth === width) return;
+		this.applyBarWidth(Rules.nextBarWidth(width, this.barTargetWidth, BAR_RESIZE_SPEED * SIM_STEP));
 	}
 
 	updateSpigoliObject(obj) {
@@ -1144,7 +1205,7 @@ class Arkanoid {
 			// power-ups need their own world and normal matrices and the lights,
 			// otherwise they are lit with the values left by the last block drawn
 			p.uniforms.u_world = p.node.getWorld();
-			p.uniforms.u_emissive = 0.35 + 0.15 * Math.sin(6 * now);
+			p.uniforms.u_emissive = 0.35 + 0.15 * DMath.sin(6 * now);
 			p.uniforms.c_eyePos = space._pos_cam;
 			p.uniforms.u_matrix = utils.transposeMatrix(utils.multiplyMatrices(VP, p.uniforms.u_world));
 			p.uniforms.n_matrix = utils.invertMatrix(utils.transposeMatrix(p.uniforms.u_world));

@@ -98,9 +98,13 @@
                 an arena lamp, normal maps and emissive neon.</p></div>
     </div>
 
-    <p>The campaign never ends: after the eight hand-made levels it generates level 9, 10 and so on, each one denser and
-        with tougher bricks than the one before, until the generator's caps. The campaign seed is fixed, so level 9,
-        10 and the ones after are the same for everyone and the records can be compared. The record keeps the best score and the best level.</p>
+    <p>The campaign never ends: after the eight hand-made levels it generates level 9, 10 and so on, each one
+        with tougher bricks and more steel walls than the one before, while the amount of work per level levels off.
+        The campaign seed is fixed, so level 9, 10 and the ones after are the same for everyone and the records can be
+        compared. Every generated level, in the campaign and in Endless, is chosen live by a Web Worker while you play the level before:
+        an auto-player using the game's physics has to clear it at three launch angles in under 700 simulated seconds without
+        getting stuck, and the physics uses its own deterministic trigonometry, so the levels come out bit-identical on every
+        browser and device. The record keeps the best score and the best level.</p>
 
     <p>Endless mode is a seed challenge: it plays generated levels only, from a six-character seed. The same seed always gives
         the same levels, so type one on the start screen to replay it, or open <code>index.html?seed=abc123</code> to share it.</p>

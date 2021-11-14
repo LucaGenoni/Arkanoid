@@ -1,0 +1,78 @@
+{
+	"math": "653e5f2c96f5ebaf",
+	"cases": [
+		{
+			"name": "hand-made 1",
+			"attempt": null,
+			"rows": "e61bf7573d9cf0be",
+			"trace": "cd2cbb8d969439a1",
+			"samples": 359,
+			"steps": 8994,
+			"cleared": true
+		},
+		{
+			"name": "hand-made 4",
+			"attempt": null,
+			"rows": "8b146c6a20c2d8db",
+			"trace": "b332d056dad8489d",
+			"samples": 607,
+			"steps": 15185,
+			"cleared": true
+		},
+		{
+			"name": "hand-made 8",
+			"attempt": null,
+			"rows": "b5a362e200c5e93d",
+			"trace": "df5a6eecbabeaeb2",
+			"samples": 1021,
+			"steps": 25533,
+			"cleared": true
+		},
+		{
+			"name": "campaign 9",
+			"attempt": 0,
+			"rows": "759eec2852993ec6",
+			"trace": "ad01b07fd032d6e7",
+			"samples": 650,
+			"steps": 16269,
+			"cleared": true
+		},
+		{
+			"name": "campaign 50",
+			"attempt": 0,
+			"rows": "f2801e6bfcc8e0a3",
+			"trace": "3a0ffab265459a13",
+			"samples": 1774,
+			"steps": 44373,
+			"cleared": true
+		},
+		{
+			"name": "campaign 500",
+			"attempt": 5,
+			"rows": "0fe421bf13e10c6e",
+			"trace": "1418c6c7caeec440",
+			"samples": 1315,
+			"steps": 32899,
+			"cleared": true
+		},
+		{
+			"name": "campaign 1999",
+			"attempt": 3,
+			"rows": "eb446573277a1110",
+			"trace": "9f8a734e59e3a146",
+			"samples": 1913,
+			"steps": 47836,
+			"cleared": true
+		},
+		{
+			"name": "endless abc123 depth 20",
+			"attempt": 1,
+			"rows": "0bf3d28e86d5ab1d",
+			"trace": "66154a1c819e3c04",
+			"samples": 2118,
+			"steps": 52960,
+			"cleared": true
+		}
+	],
+	"native": "112615ee51230ed5"
+}

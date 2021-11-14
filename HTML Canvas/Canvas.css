@@ -566,6 +566,24 @@ body.touch #hint { display: none !important; }
 }
 #message.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
 #message.good { color: #6dff86; text-shadow: 0 0 16px rgba(38, 217, 64, 0.9), 0 2px 6px #000; }
+/* the next generated level is still being prepared: a quiet note under the messages */
+#preparing {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    font: 600 0.8rem var(--ui-font);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(var(--accent-rgb), 0.85);
+    text-shadow: 0 1px 4px #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+}
+body.preparing #preparing { opacity: 1; animation: preparing-pulse 1.6s ease-in-out infinite; }
+@keyframes preparing-pulse { 50% { opacity: 0.45; } }
 #message.bad { color: #ff6b6b; text-shadow: 0 0 16px rgba(230, 31, 31, 0.9), 0 2px 6px #000; }
 
 /* start screen */

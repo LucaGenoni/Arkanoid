@@ -76,17 +76,31 @@ test("campaign levels: deterministic, a master seed gives a run, other seeds dif
 	campaignLevels((lv) => assert.ok(/^(Drift|Rings|Stripes|Clusters)$/.test(lv.name), lv.name));
 });
 
-test("the generated levels continue the hand-made curve and keep rising, then level off", () => {
+test("the generated levels continue the hand-made curve, rise to a plateau of load, and keep getting tougher", () => {
 	assert.strictEqual(E.campaignDepth(9, HAND), 6);
 	assert.strictEqual(E.campaignDepth(10, HAND), 7);
 	assert.strictEqual(E.campaignDepth(30, HAND), 27);
 	const density = (rows) => rows.join("").replace(/\./g, "").length / (13 * rows.length);
 	const mean = (n) => MASTERS.reduce((s, m) => s + density(E.campaignLevel(m, n, HAND).rows), 0) / MASTERS.length;
 	assert.ok(mean(12) > mean(9));
-	assert.ok(mean(16) > mean(12));
-	// capped: the fill share stops at 85% from depth 15 (level 18 on)
-	assert.strictEqual(E.fillShare(E.campaignDepth(30, HAND)), E.fillShare(E.campaignDepth(40, HAND)));
-	assert.ok(E.steelCount(E.campaignDepth(40, HAND)) <= 10);
+	// the fill share peaks and then eases off, while resistance and steel keep rising to their caps
+	const d = (n) => E.campaignDepth(n, HAND);
+	assert.ok(E.fillShare(d(40)) <= E.fillShare(d(20)) && E.fillShare(d(2000)) >= 0.5);
+	assert.ok(E.fillShare(d(2000)) < 0.7);
+	assert.ok(E.threeHitShare(d(30)) >= E.threeHitShare(d(12)));
+	assert.ok(E.steelCount(d(40)) >= E.steelCount(d(20)) && E.steelCount(d(2000)) <= 12);
+	assert.strictEqual(E.fillShare(d(2000)), E.fillShare(d(3000)));
+});
+
+test("the cheap check accepts nearly every plain layout, and an explicit attempt gives another layout", () => {
+	let rejected = 0;
+	for (let i = 0; i < 300; i++) if (!E.cheapCheck(E.generateLevel(MASTERS[i % 100], 6 + (i % 40), 0))) rejected++;
+	assert.ok(rejected < 30, "rejected " + rejected);
+	const a = E.generateLevel("abc123", 20, 0), b = E.generateLevel("abc123", 20, 1);
+	assert.notDeepStrictEqual(a.rows, b.rows);
+	assert.deepStrictEqual(E.generateLevel("abc123", 20, 1).rows, b.rows);
+	assert.ok(E.cheapCheck(E.generateLevel("abc123", 20)));
+	assert.ok(!E.cheapCheck({ rows: ["XXX", "X#X", "XXX"] }));
 });
 
 test("the master seed is read from the URL like the endless seed", () => {
