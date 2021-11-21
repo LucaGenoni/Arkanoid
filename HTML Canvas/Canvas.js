@@ -58,6 +58,8 @@ $(document).ready(function(){
         //in any case, restart the game creating a new one, from the first level, in the mode chosen in screens.config (lib/screens.js);
         //the HUD (lib/hud.js) notices the new game by itself
         game = new Arkanoid(0, undefined, undefined, screens.gameOptions());
+        //the autopilot switch of the menu (lib/screens.js, only with ?autopilot) holds for the new game too
+        if (screens.autopilotOn) game.setAutopilot(true);
         game.play();
     }
     //the end screen and the menu button of the end screen restart through this

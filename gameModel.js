@@ -107,6 +107,9 @@ class Arkanoid {
 		// field x the finger asks the bar to reach (null: no touch), see lib/touch.js
 		this.touchBarX = null;
 		this.touchSteer = null;
+		// the autopilot (lib/autopilot.js) when it plays, and its inputs for the current step
+		this.autopilot = null;
+		this.autoInput = null;
 
 		this.powerUpVelocity = 0.005;
 		// seconds left on the timer shared by the caught balls, null when none is held (lib/balls.js)
@@ -664,7 +667,10 @@ class Arkanoid {
 	
 	// keys come from the saved mapping (lib/keys.js): the action is what the code is bound to
 	keyDown(e) {
-		switch (Keys.actionNow(e.code)) {
+		var action = Keys.actionNow(e.code);
+		// while the autopilot plays, the bar, the aim, the launch and the release are its own: only the menu is the player's
+		if (this.autopilot && action !== "menu") return;
+		switch (action) {
 			case "menu":
 				// the one way in: the menu opens and the game pauses together (HTML Canvas/Canvas.js)
 				if (!this.isOver()) openMenu();
@@ -722,6 +728,7 @@ class Arkanoid {
 	// touch: the bar chases the finger at the keyboard speed at most,
 	// slowing down on the last step so it stops exactly under the finger
 	applyTouch() {
+		if (this.autopilot) { this.driveAutopilot(); return; }
 		// hold mode: the finger gives the speed directly (-1..1)
 		if (this.touchSteer !== null && this.touchSteer !== undefined) {
 			this.bar.move = this.touchSteer;
@@ -731,6 +738,38 @@ class Arkanoid {
 		var step = this.velocityBar * STEP_SCALE;
 		var m = (this.touchBarX - this.bar.center[0]) / step;
 		this.bar.move = Math.max(-1, Math.min(1, m));
+	}
+
+	// the autopilot's inputs for this step, through the same bar.move and arrow.move the keys and touch set
+	driveAutopilot() {
+		var d = this.autopilot.drive(this.snapshot());
+		this.bar.move = d.move;
+		this.arrow.move = d.aim;
+		this.autoInput = d;
+	}
+
+	// on: the autopilot takes the bar, the aim, the launch and the release, also in the middle of a game;
+	// off: the player has them back. Keys held and touch targets are forgotten both ways, so nothing jumps
+	setAutopilot(on) {
+		this.autopilot = on ? (this.autopilot || Autopilot.create()) : null;
+		this.autoInput = null;
+		this.touchBarX = null;
+		this.touchSteer = null;
+		this.releaseKeys();
+	}
+
+	// what the autopilot reads: the game as plain numbers (Autopilot.snapshotOf)
+	snapshot() {
+		return Autopilot.snapshotOf(this, { walls: this.wallPlanes(), simStep: SIM_STEP, stepScale: STEP_SCALE });
+	}
+
+	// Lab mode: the next bounces of every free ball (lib/predict.js), solid up to the bar (certain) and dashed
+	// after it, with the bar where the autopilot is taking it or, without the autopilot, where it is now.
+	// [{solid: [x, y, ...], dashed: [...]}] in field coordinates
+	predictedPaths() {
+		if (this.state !== "Playing") return [];
+		var target = this.autopilot && this.autopilot.memory.target !== null ? this.autopilot.memory.target : this.bar.center[0];
+		return Autopilot.previews(this.snapshot(), target);
 	}
 
 	// the window lost the focus: forget the keys held down
@@ -852,6 +891,8 @@ class Arkanoid {
 			this.arrow.updateLocal();
 			this.ball.direction = this.launchDirection();
 		}
+		// the autopilot launches through the same change as Space (never during a transition)
+		if (this.autopilot && this.autoInput && this.autoInput.launch && this.state === "Starting") this.changeState("Playing");
 	}
 
 	// returns false when the last ball is lost
@@ -861,6 +902,8 @@ class Arkanoid {
 		this.stepArena();
 		this.stepBarWidth();
 		this.applyTouch();
+		// the autopilot lets the caught balls go as Space does
+		if (this.autopilot && this.autoInput && this.autoInput.release) this.releaseCaught();
 		// update position of the bar
 		// (the old check "bar moving into the ball" read ball0/ball1 before they were set,
 		// so it never fired: removed, behaviour unchanged)

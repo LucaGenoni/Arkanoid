@@ -228,7 +228,8 @@ body.touch #touch-picker {
     display: block;
 }
 
-#touch-list {
+#touch-list,
+#autopilot-list {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;

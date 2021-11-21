@@ -51,10 +51,10 @@ test("the physics constants the game uses are within one ulp of Math.*", () => {
 	}
 });
 
-// the decision code: physics, simulation, generator, rules, balls, filter, worker, and the game's ball motion.
+// the decision code: physics, simulation, generator, rules, balls, filter, worker, the game's ball motion, predictor and autopilot.
 // Rendering and audio files may use Math.*.
 const DECISION = ["lib/physics.js", "lib/sim.js", "lib/endless.js", "lib/rules.js", "lib/balls.js", "lib/levels.js",
-	"lib/levelfilter.js", "lib/levelworker.js", "lib/levelprep.js", "lib/dmath.js", "gameModel.js"];
+	"lib/levelfilter.js", "lib/levelworker.js", "lib/levelprep.js", "lib/dmath.js", "gameModel.js", "lib/predict.js", "lib/autopilot.js"];
 const FORBIDDEN = /(^|[^\w$.])Math\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|hypot|pow|exp|expm1|log|log1p|log2|log10|cbrt|fround)\b/;
 
 // the code without comments and strings, so a comment may still name Math.sin
