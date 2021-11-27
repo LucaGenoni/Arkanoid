@@ -8,6 +8,9 @@ const DAY_LENGTH = 60;
 // specular highlight of the blocks (strength, shininess): see the day/night sun in lib/controls.js
 const BLOCK_SPECULAR = 1.35;
 const BLOCK_SHINE = 24;
+// halo around every ball: size in ball radii and strength (the bloom widens it a little more)
+const HALO_SIZE = 3.2;
+const HALO_INTENSITY = 0.6;
 // share of the arena lamp that reaches the walls (1 = all of it)
 const WALL_LAMP = 0.3;
 // single pending animation frame shared by every game instance (Arkanoid.current is the one it serves)
@@ -1349,7 +1352,7 @@ class Arkanoid {
 				list.push({ center: transformPoint(trailWorld, [ball.trail[i][0], ball.trail[i][1], 0]), size: r * (0.6 + 1.4 * k), color: trail, intensity: 0.55 * k });
 			}
 			var b = ball.haloNode.positionIn();
-			list.push({ center: b, size: r * 6, color: halo, intensity: 0.75 });
+			list.push({ center: b, size: r * HALO_SIZE, color: halo, intensity: HALO_INTENSITY });
 			list.push({ center: b, size: r * 2.2, color: core, intensity: 1.0 });
 		});
 		if (this.state === "Starting") {
