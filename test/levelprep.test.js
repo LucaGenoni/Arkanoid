@@ -83,3 +83,41 @@ test("the worker script answers with the level LevelFilter.selectAttempt chooses
 	assert.strictEqual(JSON.stringify(out[0].level.rows), JSON.stringify(want.level.rows));
 	assert.strictEqual(out[0].tries, want.tried.length);
 });
+
+test("a worker that never answers is given up after the timeout and the level comes one attempt per call", () => {
+	let clock = 0, steps = 0;
+	const w = fakeWorker();
+	w.terminate = () => { w.terminated = true; };
+	// a selection stand-in that needs three steps
+	const selector = (seed, depth) => ({ step: () => (++steps < 3 ? null : fakeSelect(seed, depth)) });
+	const prep = LP.create({ makeWorker: () => w, select: () => assert.fail("never the whole selection at once"), selector, now: () => clock });
+	prep.request("abc", 11);
+	assert.ok(prep.background());
+	clock = LP.TIMEOUT_MS - 1;
+	assert.ok(prep.background(), "still waiting before the timeout");
+	clock = LP.TIMEOUT_MS + 1;
+	assert.ok(!prep.background(), "given up after the timeout");
+	assert.ok(w.terminated, "the silent worker is terminated");
+	assert.strictEqual(prep.stepNow("abc", 11), null);
+	assert.strictEqual(prep.stepNow("abc", 11), null);
+	assert.strictEqual(prep.stepNow("abc", 11).depth, 11, "the level arrives on the third call");
+	assert.strictEqual(steps, 3);
+	assert.strictEqual(prep.get("abc", 11).depth, 11);
+	assert.strictEqual(prep.timings[0].where, "main");
+	prep.request("abc", 12);
+	assert.strictEqual(w.sent.length, 1, "no new jobs for the dropped worker");
+});
+
+test("LevelFilter.selector, one attempt per step, chooses what selectAttempt chooses", () => {
+	const F = require("../lib/levelfilter.js");
+	[["abc123", 20], ["x9y", 14], ["neon21", 31]].forEach(([seed, depth]) => {
+		const s = F.selector(seed, depth);
+		let r = null, calls = 0;
+		while (!r) { r = s.step(); calls++; }
+		const want = F.selectAttempt(seed, depth);
+		assert.strictEqual(r.attempt, want.attempt);
+		assert.deepStrictEqual(r.level.rows, want.level.rows);
+		assert.strictEqual(calls, want.tried.length, "one attempt per step");
+		assert.strictEqual(s.step(), r, "the same result afterwards");
+	});
+});

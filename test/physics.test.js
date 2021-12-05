@@ -2,9 +2,10 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const P = require("../lib/physics.js");
+const Sim = require("../lib/sim.js");
 
-const WALLS = { left: -0.99, right: 0.99, top: 1.01 };
-const R = 0.025;
+const WALLS = Sim.FIELD.walls;
+const R = Sim.FIELD.ballRadius;
 
 function ball(x, y, dx, dy) {
 	const l = Math.hypot(dx, dy);

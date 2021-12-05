@@ -27,6 +27,10 @@ $(document).ready(function(){
         $("#theme-list").append(btn);
     });
 
+    //the icons are buttons for the keyboard; a mouse or touch click gives the focus back to the page, so that
+    //Space (the launch key) does not press the icon again
+    $("#toolbox .icon-btn").on("click", function(e){ if (e.detail > 0) this.blur(); });
+
     //on-screen controls (lib/ctlpanel.js) and help overlay (lib/help.js)
     $("#ctl-button").on("click", function(){ ctlPanel.toggle(); });
     $("#help-button").on("click", function(){ help.open(); });
@@ -50,7 +54,6 @@ $(document).ready(function(){
     });
 
     function restartGame(){
-        console.log("Restarting the game...");
         //close every end screen and the menu, whatever is open
         document.getElementById('end-screen').style.display = "none";
         closeMenu();

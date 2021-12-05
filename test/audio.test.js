@@ -249,3 +249,19 @@ test("renderMusic schedules a stretch of the song at once, looping", () => {
 	assert.strictEqual(n, M.passEvents(song, 0).length + M.passEvents(song, 1).length);
 	assert.strictEqual(engine.renderMusic("nope", 5), 0);
 });
+
+test("muted or hidden, the context sleeps: suspended, no effect queued, resumed on waking", () => {
+	const { ctx, engine } = rig();
+	ctx.suspend = () => { ctx.state = "suspended"; return Promise.resolve(); };
+	assert.ok(engine.play("barHit"), "awake: the effect plays");
+	engine.sleep(true);
+	assert.strictEqual(ctx.state, "suspended");
+	assert.strictEqual(engine.play("barHit"), null, "asleep: nothing is queued");
+	engine.unlock();
+	assert.strictEqual(ctx.state, "suspended", "a gesture does not wake a sleeping context");
+	engine.sleep(false);
+	assert.strictEqual(ctx.state, "running");
+	ctx.currentTime += 1;   // past the rate limit of the first one
+	assert.ok(engine.play("barHit"));
+	assert.strictEqual(A.LOOKAHEAD, 0.2, "music scheduled 0.2 s ahead");
+});

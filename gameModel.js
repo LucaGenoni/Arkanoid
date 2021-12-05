@@ -1,6 +1,8 @@
+// the field (walls, bar, ball, speeds, step) has one source, Sim.FIELD in lib/sim.js, shared with the tests
+const FIELD = Sim.FIELD;
 // fixed simulation step (seconds) and the share of a 60 Hz frame it covers
-const SIM_STEP = 1 / 120;
-const STEP_SCALE = SIM_STEP * 60;
+const SIM_STEP = FIELD.simStep;
+const STEP_SCALE = FIELD.stepScale;
 // longest frame time fed to the simulation (seconds)
 const MAX_FRAME_TIME = 0.1;
 // length of a day/night cycle (seconds of play)
@@ -11,6 +13,13 @@ const BLOCK_SHINE = 24;
 // halo around every ball: size in ball radii and strength (the bloom widens it a little more)
 const HALO_SIZE = 3.2;
 const HALO_INTENSITY = 0.6;
+// neon tubes on the side walls in the parallel view (glows()): heights of the top edge and of the foot, spacing,
+// size and strength of their dots
+const WALL_TOP_Z = 0.4;
+const WALL_FOOT_Z = -0.08;
+const WALL_TUBE_GAP = 0.025;
+const WALL_TUBE_SIZE = 0.03;
+const WALL_TUBE_INTENSITY = 0.45;
 // share of the arena lamp that reaches the walls (1 = all of it)
 const WALL_LAMP = 0.3;
 // single pending animation frame shared by every game instance (Arkanoid.current is the one it serves)
@@ -33,8 +42,9 @@ const TRANSITION_DROP = 1.4;
 // without a worker the next generated level is chosen on the page thread, this long after the "Preparing level" note shows
 const PREPARING_PAINT_MS = 120;
 // arena reactions: the Scene node tilts on block hits and shakes on a lost life
-// (only the drawing moves: collisions live in the Field space). Toggled with R.
-var arenaReactions = true;
+// (only the drawing moves: collisions live in the Field space). Toggled with R; off from the start when the
+// system asks for reduced motion
+var arenaReactions = !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 const TILT_MAX = 2.5;        // degrees
 const TILT_KICK = 22;        // degrees per second added by a hit at base speed
 const TILT_SPRING = 60;      // stiffness (1/s^2)
@@ -57,7 +67,6 @@ class Arkanoid {
 	// for one level played alone (lib/progress.js); campaign otherwise (the same generated levels for everyone, Endless.CAMPAIGN_SEED)
 	// (random when missing) that decides the generated levels after the hand-made ones
 	constructor(levelIndex,velocityBall,velocityBar,opts) {
-		console.log("Preparing the game...");
 		this.mode = opts && (opts.mode === "endless" || opts.mode === "levels") ? opts.mode : "campaign";
 		// the level a single-level game plays: an open one, level 1 otherwise
 		this.singleLevel = 0;
@@ -71,8 +80,8 @@ class Arkanoid {
 		// generated levels of this game, by index, once chosen (lib/levelprep.js); preparing: waiting for the next one
 		this.generated = {};
 		this.preparing = false;
-		this.velocityBall = velocityBall ? velocityBall:0.025;
-		this.velocityBar = velocityBar ? velocityBar:0.05;
+		this.velocityBall = velocityBall ? velocityBall : FIELD.velocityBall;
+		this.velocityBar = velocityBar ? velocityBar : FIELD.velocityBar;
 		this.previousState = "Pause";
 		this.state = "Starting";
 		// random launch angle, never exactly vertical (Rules.launchAngle)
@@ -122,8 +131,8 @@ class Arkanoid {
 		var dimensions, coordinate, uniform, newObj, name, uv, geometry;
 
 		// CREATE BAR
-		dimensions = [0.2, 0.03, 0.04];
-		coordinate = [0, -1+dimensions[1], 0];
+		dimensions = [FIELD.barHalfWidth, FIELD.barHalfHeight, 0.04];
+		coordinate = [0, FIELD.barY, 0];
 		uniform = {
 			u_color: hexRgb(currentTheme().bar.body, 1), // collision shape, not drawn: barParts are
 			u_world: [],
@@ -267,7 +276,7 @@ class Arkanoid {
 		}
 
 		// CREATE BALL
-		dimensions = 0.025;
+		dimensions = FIELD.ballRadius;
 		coordinate = [0.0, this.bar.center[1] + dimensions + this.bar.dimensions[1]];
 		uniform = {
 			u_color: hexRgb(currentTheme().ball.core, 1),
@@ -501,15 +510,16 @@ class Arkanoid {
 		this.showLevel();
 	}
 
-	// waiting for the next generated level: the worker delivers it; without a worker it is chosen on this
-	// thread, after PREPARING_PAINT_MS so the "Preparing level" note has been drawn once
+	// waiting for the next generated level: the worker delivers it; without a worker (none, broken, or silent
+	// past LevelPrep.TIMEOUT_MS) it is chosen on this thread one attempt per frame, starting after
+	// PREPARING_PAINT_MS so the "Preparing level" note has been drawn once
 	stepPreparing() {
 		if (this.levelReady(this.levelIndex)) { this.enterLevel(); return; }
 		var t = this.generatedTarget(this.levelIndex);
-		if (!levelPrep.background() && Date.now() - this.preparingSince >= PREPARING_PAINT_MS) {
-			this.levelNow(this.levelIndex);
-			this.enterLevel();
-		} else levelPrep.request(t.seed, t.depth);
+		if (levelPrep.background()) { levelPrep.request(t.seed, t.depth); return; }
+		if (Date.now() - this.preparingSince < PREPARING_PAINT_MS || this.prepFrame === this.lastTime) return;
+		this.prepFrame = this.lastTime;
+		if (levelPrep.stepNow(t.seed, t.depth)) this.enterLevel();
 	}
 
 	// the blocks left from the cleared level (the indestructible ones) fall and fade
@@ -584,7 +594,7 @@ class Arkanoid {
 		var sc = {};
 		sc.root = new Node("Scene");
 		sc.arena = sc.root.add(new Node("Arena"));
-		sc.floor = sc.arena.add(new Node("Floor")).setT(0, 0, -0.105).setS(12, 12, 1);
+		sc.floor = sc.arena.add(new Node("Floor")).setT(0, 0, -0.105).setS(30, 30, 1);   // far enough that its edge stays out of sight, also with the portrait framing (lib/spaces.js)
 		sc.walls = sc.arena.add(new Node("Walls"));
 		// drawn placement of the walls (the collision boxes stay those of the game)
 		var wallPose = { "LEFT Barrier": [-1, 0, 90], "TOP Barrier": [0, 1, 0], "RIGHT Barrier": [1, 0, -90] };
@@ -675,8 +685,11 @@ class Arkanoid {
 		if (this.autopilot && action !== "menu") return;
 		switch (action) {
 			case "menu":
-				// the one way in: the menu opens and the game pauses together (HTML Canvas/Canvas.js)
-				if (!this.isOver()) openMenu();
+				// the menu key toggles: an open menu closes and the game resumes, as with Resume; otherwise the
+				// menu opens and the game pauses together (HTML Canvas/Canvas.js). A key being captured in the
+				// Keys section never gets here (lib/screens.js takes it first)
+				if (typeof screens !== "undefined" && screens.menuVisible()) { closeMenu(); this.resume(); }
+				else if (!this.isOver()) openMenu();
 				break;
 			// position bar
 			case "left":
@@ -1166,15 +1179,10 @@ class Arkanoid {
 		}
 	}
 	
-	// inner faces of the three walls, from their collision boxes
+	// inner faces of the three walls (the drawn barriers sit on them): Sim.FIELD.walls, a copy
 	wallPlanes() {
-		var w = {};
-		this.sponde.forEach(function (s) {
-			if (s.name === "LEFT Barrier") w.left = s.center[0] + s.dimensions[0];
-			else if (s.name === "RIGHT Barrier") w.right = s.center[0] - s.dimensions[0];
-			else w.top = s.center[1] - s.dimensions[1];
-		});
-		return w;
+		var w = FIELD.walls;
+		return { left: w.left, right: w.right, top: w.top };
 	}
 
 	powerUpCollision(powerUp){
@@ -1355,6 +1363,18 @@ class Arkanoid {
 			list.push({ center: b, size: r * HALO_SIZE, color: halo, intensity: HALO_INTENSITY });
 			list.push({ center: b, size: r * 2.2, color: core, intensity: 1.0 });
 		});
+		// the parallel camera looks along the side walls, which it sees edge on: a neon tube along their top
+		// edge, and a fainter one where they meet the floor, mark where they are (the perspective cameras see
+		// their inner faces)
+		if (space._type === "Parallel") {
+			var tube = hexRgb(currentTheme().walls.tube), arenaWorld = sc.arena.getWorld();
+			for (var side = -1; side <= 1; side += 2) {
+				for (var y = -1; y <= 1.0001; y += WALL_TUBE_GAP) {
+					list.push({ center: transformPoint(arenaWorld, [side * 1.01, y, WALL_TOP_Z]), size: WALL_TUBE_SIZE, color: tube, intensity: WALL_TUBE_INTENSITY });
+					list.push({ center: transformPoint(arenaWorld, [side * 1.01, y, WALL_FOOT_Z]), size: WALL_TUBE_SIZE, color: tube, intensity: WALL_TUBE_INTENSITY * 0.7 });
+				}
+			}
+		}
 		if (this.state === "Starting") {
 			var d = this.ball.direction, c0 = this.ball.center;
 			for (var j = 0; j < 8; j++) {

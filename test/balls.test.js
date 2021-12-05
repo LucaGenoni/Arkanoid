@@ -3,9 +3,10 @@ const test = require("node:test");
 const assert = require("node:assert");
 const B = require("../lib/balls.js");
 const R = require("../lib/rules.js");
+const Sim = require("../lib/sim.js");
 
 const MAX = 12, ANGLE = 20, SECONDS = 3, DT = 1 / 120;
-const make = (x, y, d) => ({ center: [x, y], direction: [d[0], d[1], 0], radius: 0.025, trail: [], stuck: null });
+const make = (x, y, d) => ({ center: [x, y], direction: [d[0], d[1], 0], radius: Sim.FIELD.ballRadius, trail: [], stuck: null });
 const bar = (x) => ({ center: [x, -0.9], dimensions: [0.2, 0.03, 0.04] });
 const holder = (n) => {
 	const balls = [];

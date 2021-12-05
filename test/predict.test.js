@@ -128,8 +128,11 @@ test("timing: arrival step with the speed progression, and the anti-loop guard",
 		for (let deg = 30; deg <= 150; deg += 7) {
 			const a = deg * Math.PI / 180;
 			const ball = { x: 0.1, y: -0.8, dx: Math.cos(a), dy: Math.sin(a), r: F.ballRadius };
-			// a guard about to fire: the predictor must turn the ball at the same step
-			const guard = deg % 2 ? { idle: P.LOOP_SECONDS - 0.2, bounces: 0, kicks: 0 } : { idle: 0, bounces: P.LOOP_BOUNCES - 1, kicks: 1 };
+			// a guard about to find a loop, or already in one and about to turn the ball at the next bounce: the
+			// predictor must do the same at the same step
+			const guard = deg % 3 === 0 ? { idle: P.LOOP_SECONDS - 0.2, bounces: 0, kicks: 0, after: -1 }
+				: deg % 3 === 1 ? { idle: 0, bounces: P.LOOP_BOUNCES - 1, kicks: 1, after: -1 }
+				: { idle: 0, bounces: 0, kicks: 1, after: P.LOOP_DELAY - 1 };
 			const st = Pr.start(ball, { walls: F.walls, blocks: Sim.worldBlocks(lv) }, opts({ breaks, guard }));
 			const arr = Pr.toLine(st, yLine, 400, 24000);
 			const n = Math.floor(arr.steps) + 1;

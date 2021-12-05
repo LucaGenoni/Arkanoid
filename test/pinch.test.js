@@ -172,7 +172,7 @@ test("e: ball touching the rounded bar end and the wall in the same step leaves 
 test("e: the old wedge loop (bar bounce into the wall, wall back into the bar) ends in one step", () => {
 	// regression: the fuzz found this one; the step spent its 8 sweeps bouncing in place
 	const b = { x: 0.961752326338826, y: -0.9326782687995885, dx: -0.9659258262890683, dy: -0.25881904510252074, r, speed: 1.93 };
-	const bar = { cx: 0.7603069543838503, cy: -0.97, a: 0.17, R: 0.03, vx: 3 };
+	const bar = { cx: 0.7603069543838503, cy: F.barY, a: 0.17, R: 0.03, vx: 3 };
 	const ev = P.moveBall(b, 0.01611848473548889, { walls: W, blocks: [], bar });
 	assert.strictEqual(ev.leftover, 0, "travelled the whole step");
 	assert.ok(ev.iterations < P.MAX_ITERATIONS);
@@ -291,7 +291,7 @@ const inBar = (b, bar) => P.penetration(b.x, b.y, bar.cx, bar.cy, bar.a, 0, bar.
 test("regression: a bar end pushing the ball into the wall lifts it over the end instead of leaving it inside", () => {
 	// was: pushed out of the bar into the wall, put back by the wall, then swept from inside the bar
 	const b = { x: 0.9510409827485549, y: -0.9198790657534506, dx: -0.8660254037844386, dy: 0.5, r, speed: 1.5 };
-	const bar = { cx: 0.7603069543838503, cy: -0.97, a: 0.17, R: h, vx: 3 };
+	const bar = { cx: 0.7603069543838503, cy: F.barY, a: 0.17, R: h, vx: 3 };
 	P.moveBall(b, 0.0125, world(bar));
 	assert.strictEqual(inBar(b, bar), null);
 	assert.ok(b.x <= W.right - r + 1e-12 && b.dy > 0);
@@ -299,8 +299,8 @@ test("regression: a bar end pushing the ball into the wall lifts it over the end
 
 test("regression: the bar widening onto a ball that exactly fills the gap to the wall", () => {
 	// was: pushed to the exact contact distance, turned back into the bar by the wall, then through it
-	const b = { x: 0.96, y: -0.97, dx: 0.5, dy: -0.8660254037844386, r, speed: 0.75 };
-	const bar = { cx: 0.73, cy: -0.97, a: 0.18, R: h, vx: 0 };
+	const b = { x: 0.96, y: F.barY, dx: 0.5, dy: -0.8660254037844386, r, speed: 0.75 };
+	const bar = { cx: 0.73, cy: F.barY, a: 0.18, R: h, vx: 0 };
 	P.moveBall(b, 0.00625, world(bar));
 	assert.strictEqual(inBar(b, bar), null);
 	assert.ok(b.x <= W.right - r + 1e-12);
@@ -309,7 +309,7 @@ test("regression: the bar widening onto a ball that exactly fills the gap to the
 test("regression: the narrow V under the rounded end and the wall does not eat the iteration cap", () => {
 	// was: mirror bounces between the end (normal almost horizontal) and the wall, 8 sweeps, distance left over
 	const b = { x: 0.96, y: -0.985, dx: 0.8660254037844387, dy: 0.5, r, speed: 3.78 };
-	const bar = { cx: 0.73, cy: -0.97, a: 0.18, R: h, vx: 0 };
+	const bar = { cx: 0.73, cy: F.barY, a: 0.18, R: h, vx: 0 };
 	const ev = P.moveBall(b, 0.0315, world(bar));
 	assert.strictEqual(ev.leftover, 0);
 	assert.strictEqual(inBar(b, bar), null);
@@ -318,7 +318,7 @@ test("regression: the narrow V under the rounded end and the wall does not eat t
 test("regression: a ball coming straight down the wall onto the bar end does not go through the wall", () => {
 	// was: the nudge off the end put it a hair past the wall, where the wall sweep did not see it
 	const b = { x: -0.965, y: -0.9064999999999999, dx: 0, dy: -1, r, speed: 3.78 };
-	const bar = { cx: -0.91, cy: -0.97, a: 0.05, R: h, vx: -3 };
+	const bar = { cx: -0.91, cy: F.barY, a: 0.05, R: h, vx: -3 };
 	P.moveBall(b, 0.0315, world(bar));
 	assert.ok(b.x >= W.left + r - 1e-9, "inside the field: " + b.x);
 	assert.ok(b.dy > 0 && b.dx >= 0);

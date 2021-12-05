@@ -42,7 +42,7 @@
     <p class="tagline">A 3D paddle-and-bricks game written from scratch in WebGL 2.</p>
 
     <a href="index.html"><img class="shot" src="img/screenshot.jpg" width="900" height="760"
-        alt="The game: three glowing balls after a multiball, neon bricks, a green and a red power-up cube falling towards the paddle."></a>
+        alt="The game: glowing balls after a multiball, neon bricks casting soft shadows, a light green power-up cube that helps and a dark one with orange hazard stripes that gets in the way, falling towards the paddle."></a>
     <a class="play" href="index.html">Play</a>
 
     <h2>Controls</h2>
@@ -71,8 +71,8 @@
     </div>
 
     <h2>About the project</h2>
-    <p>Arkanoid started in 2021 as the project for the Computer Graphics course at Politecnico di Milano,
-        and was later reworked. Everything is drawn with plain WebGL 2 and a small helper library: no game engine.</p>
+    <p>Started in 2021 as a two-person project for the Computer Graphics course at Politecnico di Milano, with Riccardo Pigozzi, and later reworked.
+        Everything is drawn with plain WebGL 2 and a small helper library: no game engine.</p>
     <div class="grid">
         <div class="card"><h3>Scene graph</h3>
             <p>Every object is a node with a local transform; its world matrix is the parent's world matrix
@@ -84,7 +84,7 @@
             <p>The ball finds its first time of impact along each step, so it never tunnels through a brick.
                 The physics is a pure module covered by Node tests.</p></div>
         <div class="card"><h3>Shadow mapping</h3>
-            <p>The sun renders the depth of the arena into a 2048&times;2048 texture through an orthographic projection
+            <p>The sun renders the depth of the arena (2048&times;2048, 1024&times;1024 on phones) through an orthographic projection
                 refitted every frame; the lit shaders and the floor compare against it with a 3&times;3 PCF filter. Shadows
                 dim only the sun, so the neon stays bright. Keys <kbd>6</kbd> and <kbd>7</kbd>; the lab shows the depth map.</p></div>
         <div class="card"><h3>Sound and music</h3>
@@ -94,15 +94,15 @@
                 follows its row on a pentatonic scale, the bar's follows the ball speed, and the stereo pan follows where it happened.
                 Each colour theme has its own timbre and its own song in sections, with a calm version for the menus; a section that comes back is varied by seeded rules that stay in key, layers join as a level gets tense, and the music crosses over at the next bar line when the theme changes. Every level plays its own version of the song, picked from a seed (a related key, another order of the sections, an alternative hook, a slightly different tempo) and only if it passes checks on harmony, leaps and range. Volumes are in the menu, <kbd>8</kbd> mutes.</p></div>
         <div class="card"><h3>Themes and lighting</h3>
-            <p>Five colour themes, a directional light with a day and night cycle on the background,
-                an arena lamp, normal maps and emissive neon.</p></div>
+            <p>Five colour themes and a day and night cycle: a midnight sun circles the arena, never sets, and moves
+                the directional light and the sky together. An arena lamp, normal maps and emissive neon complete the lighting.</p></div>
     </div>
 
     <p>The campaign never ends: after the eight hand-made levels it generates level 9, 10 and so on, each one
         with tougher bricks and more steel walls than the one before, while the amount of work per level levels off.
         The campaign seed is fixed, so level 9, 10 and the ones after are the same for everyone and the records can be
         compared. Every generated level, in the campaign and in Endless, is chosen live by a Web Worker while you play the level before:
-        an auto-player using the game's physics has to clear it at three launch angles in under 700 simulated seconds without
+        an auto-player using the game's physics has to clear it at three launch angles in under 400 simulated seconds without
         getting stuck, and the physics uses its own deterministic trigonometry, so the levels come out bit-identical on every
         browser and device. The record keeps the best score and the best level.</p>
 
@@ -111,12 +111,12 @@
 
     <p>Levels mode replays one of the eight hand-made levels on its own, with its own record. A level unlocks the first time you reach it in the campaign.</p>
 
-    <p>A ball that goes 15 seconds, or 40 wall and steel bounces, without touching the bar or a breakable brick is turned by a few
-        degrees, so it cannot bounce for ever between steel bricks and walls. The tests check that every breakable brick is reachable and that
+    <p>A ball that goes 15 seconds, or 40 wall and steel bounces, without touching the bar or a breakable brick is steered a little
+        closer to the vertical at every bounce until it reaches one again, so it cannot bounce for ever between steel bricks and walls. The tests check that every breakable brick is reachable and that
         a headless auto-player, using the game's own physics and brick rules, clears the hand-made levels and generated ones.</p>
 
     <footer>
-        Eight hand-made levels and a campaign that goes on with generated ones, an endless seed challenge, timed power-ups (green helps, red hinders), mobile controls.
+        Eight hand-made levels and a campaign that goes on with generated ones, an endless seed challenge, timed power-ups (light green ones help, dark striped ones get in the way), mobile controls.
         &middot; <a href="https://github.com/LucaGenoni/Arkanoid">Source on GitHub</a>
     </footer>
 </main>

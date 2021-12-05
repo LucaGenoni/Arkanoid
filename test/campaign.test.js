@@ -85,7 +85,7 @@ test("the generated levels continue the hand-made curve, rise to a plateau of lo
 	assert.ok(mean(12) > mean(9));
 	// the fill share peaks and then eases off, while resistance and steel keep rising to their caps
 	const d = (n) => E.campaignDepth(n, HAND);
-	assert.ok(E.fillShare(d(40)) <= E.fillShare(d(20)) && E.fillShare(d(2000)) >= 0.5);
+	assert.ok(E.fillShare(d(40)) <= E.fillShare(d(20)) && E.fillShare(d(2000)) >= 0.45);
 	assert.ok(E.fillShare(d(2000)) < 0.7);
 	assert.ok(E.threeHitShare(d(30)) >= E.threeHitShare(d(12)));
 	assert.ok(E.steelCount(d(40)) >= E.steelCount(d(20)) && E.steelCount(d(2000)) <= 12);
