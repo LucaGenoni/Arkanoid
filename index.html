@@ -2,54 +2,70 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=63">
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined&display=block">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block">
+    <link rel="stylesheet" href="HTML Canvas/Canvas.css?v=64">
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js" defer></script>
     <script>var ASSET_BASE = "HTML Canvas/";</script>
-    <script src="lib/m4.js"></script>
-    <script src="lib/twgl-full.min4.js"></script>
-    <script src="lib/utils.js?v=63"></script>
-    <script src="lib/themes.js?v=63"></script>
-    <script src="lib/scenegraph.js?v=63"></script>
-    <script src="lib/fx.js?v=63"></script>
-    <script src="lib/shadow.js?v=63"></script>
-    <script src="lib/setup.js?v=63"></script>
-    <script src="lib/ourUtils.js?v=63"></script>
-    <script src="lib/dmath.js?v=63"></script>
-    <script src="lib/physics.js?v=63"></script>
-    <script src="lib/levels.js?v=63"></script>
-    <script src="lib/progress.js?v=63"></script>
-    <script src="lib/endless.js?v=63"></script>
-    <script src="lib/rules.js?v=63"></script>
-    <script src="lib/sim.js?v=63"></script>
-    <script src="lib/levelfilter.js?v=63"></script>
-    <script src="lib/levelprep.js?v=63"></script>
-    <script src="lib/balls.js?v=63"></script>
-    <script src="lib/predict.js?v=63"></script>
-    <script src="lib/autopilot.js?v=63"></script>
-    <script src="lib/keys.js?v=63"></script>
-    <script src="lib/powerups.js?v=63"></script>
-    <script src="lib/sounds.js?v=63"></script>
-    <script src="lib/music.js?v=63"></script>
-    <script src="lib/themeaudio.js?v=63"></script>
-    <script src="lib/musicversion.js?v=63"></script>
-    <script src="lib/audioprefs.js?v=63"></script>
-    <script src="lib/audio.js?v=63"></script>
-    <script src="gameModel.js?v=63"></script>
-    <script src="HTML Canvas/Canvas.js?v=63"></script>
-    <script src="lib/spaces.js?v=63"></script>
-    <script src="lib/lab.js?v=63"></script>
-    <script src="lib/controls.js?v=63"></script>
-    <script src="lib/input.js?v=63"></script>
+    <script src="lib/m4.js" defer></script>
+    <script src="lib/twgl-full.min4.js" defer></script>
+    <script src="lib/utils.js?v=64" defer></script>
+    <script src="lib/themes.js?v=64" defer></script>
+    <script src="lib/scenegraph.js?v=64" defer></script>
+    <script src="lib/fx.js?v=64" defer></script>
+    <script src="lib/shadow.js?v=64" defer></script>
+    <script src="lib/setup.js?v=64" defer></script>
+    <script src="lib/ourUtils.js?v=64" defer></script>
+    <script src="lib/dmath.js?v=64" defer></script>
+    <script src="lib/physics.js?v=64" defer></script>
+    <script src="lib/levels.js?v=64" defer></script>
+    <script src="lib/progress.js?v=64" defer></script>
+    <script src="lib/endless.js?v=64" defer></script>
+    <script src="lib/rules.js?v=64" defer></script>
+    <script src="lib/sim.js?v=64" defer></script>
+    <script src="lib/levelfilter.js?v=64" defer></script>
+    <script src="lib/levelprep.js?v=64" defer></script>
+    <script src="lib/balls.js?v=64" defer></script>
+    <script src="lib/predict.js?v=64" defer></script>
+    <script src="lib/autopilot.js?v=64" defer></script>
+    <script src="lib/keys.js?v=64" defer></script>
+    <script src="lib/powerups.js?v=64" defer></script>
+    <script src="lib/sounds.js?v=64" defer></script>
+    <script src="lib/music.js?v=64" defer></script>
+    <script src="lib/themeaudio.js?v=64" defer></script>
+    <script src="lib/musicversion.js?v=64" defer></script>
+    <script src="lib/audioprefs.js?v=64" defer></script>
+    <script src="lib/audio.js?v=64" defer></script>
+    <script src="gameModel.js?v=64" defer></script>
+    <script src="HTML Canvas/Canvas.js?v=64" defer></script>
+    <script src="lib/spaces.js?v=64" defer></script>
+    <script src="lib/lab.js?v=64" defer></script>
+    <script src="lib/controls.js?v=64" defer></script>
+    <script src="lib/input.js?v=64" defer></script>
     
     <link href="img/icon.png" rel="icon" type="image/png">
 
     <meta name="description" content="A 3D paddle-and-bricks game in WebGL: scene graph, lab mode with live matrices, themes, swept collisions.">
     <title>Arkanoid · WebGL</title>
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+    <meta name="theme-color" content="#070b11">
+    <link rel="canonical" href="https://lucagenoni.github.io/Arkanoid/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Arkanoid">
+    <meta property="og:title" content="Arkanoid · WebGL">
+    <meta property="og:description" content="A 3D paddle-and-bricks game in WebGL 2: endless campaign, themes with their own music, lab mode with live matrices.">
+    <meta property="og:url" content="https://lucagenoni.github.io/Arkanoid/">
+    <meta property="og:image" content="https://lucagenoni.github.io/Arkanoid/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Arkanoid in 3D: a neon arena with bricks, three glowing balls in multiball and the paddle at the bottom">
+    <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
+    <noscript><p style="color:#e6edf5;padding:1rem;font-family:system-ui,sans-serif">Arkanoid needs JavaScript and WebGL 2. <a href="about.html" style="color:#4fe3ff">About the project</a>.</p></noscript>
     <div id="stage">
             <canvas id="arkanoid-canvas"></canvas>
             <div id="no-webgl" class="screen gl-notice" hidden>
@@ -64,31 +80,7 @@
                     The game is paused and the page reloads as soon as the context comes back.</p>
                 <p class="menu-small"><a href="index.html">Reload now</a></p>
             </div>
-            <script>
-                var canvas = document.getElementById("arkanoid-canvas");
-                const gl = canvas.getContext("webgl2");
-                if (!gl) {
-                    // nothing below can run without WebGL 2: show the notice and stop loading the page
-                    document.getElementById("no-webgl").hidden = false;
-                    canvas.style.display = "none";
-                    window.stop();
-                } else {
-                    setup.init();
-                    // levels are in lib/levels.js
-                    // ?seed=abc123 opens the endless mode with that seed (lib/endless.js)
-                    var urlSeed = Endless.seedFromSearch(location.search);
-                    var game = new Arkanoid(0, Sim.FIELD.velocityBall, Sim.FIELD.velocityBar, urlSeed ? { mode: "endless", seed: urlSeed } : undefined);
-                    game.play();
-                    // a lost context (GPU reset, a phone short of memory) draws nothing: pause, say so, reload when it
-                    // comes back, since every buffer, texture and program would have to be made again
-                    canvas.addEventListener("webglcontextlost", function (e) {
-                        e.preventDefault();
-                        if (!game.isOver()) game.pause();
-                        document.getElementById("gl-lost").hidden = false;
-                    });
-                    canvas.addEventListener("webglcontextrestored", function () { location.reload(); });
-                }
-            </script>
+            <script src="lib/start.js?v=64" defer></script>
             
             <div id="toolbox">
                 <button type="button" id="menu-gear" class="material-icons icon-btn" title="Menu" aria-label="Menu">&#xe8b8;</button>
@@ -154,11 +146,11 @@
             <div id="end-screen" class="screen"></div>
     </div>
     <!-- these need the canvas, the game and the body: loaded last -->
-    <script src="lib/touch.js?v=63"></script>
-    <script src="lib/help.js?v=63"></script>
-    <script src="lib/hud.js?v=63"></script>
-    <script src="lib/screens.js?v=63"></script>
-    <script src="lib/ctlpanel.js?v=63"></script>
-    <script src="lib/audioui.js?v=63"></script>
+    <script src="lib/touch.js?v=64" defer></script>
+    <script src="lib/help.js?v=64" defer></script>
+    <script src="lib/hud.js?v=64" defer></script>
+    <script src="lib/screens.js?v=64" defer></script>
+    <script src="lib/ctlpanel.js?v=64" defer></script>
+    <script src="lib/audioui.js?v=64" defer></script>
 </body>
 </html>

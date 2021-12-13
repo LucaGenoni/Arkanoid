@@ -12,8 +12,12 @@ function closeMenu(){
 }
 
 //when the page is loaded and everything is ready:
-$(document).ready(function(){
-    
+// DOMContentLoaded and not $(document).ready: the scripts are deferred, and jQuery, finding the page already parsed,
+// would run this before lib/start.js has created the game. DOMContentLoaded waits for every deferred script.
+document.addEventListener("DOMContentLoaded", function(){
+    // without WebGL 2 lib/start.js has shown the notice and the game never started: no menus to wire up
+    if (!gl) return;
+
     // theme picker: one button per theme, with a swatch of its colours
     Object.keys(THEMES).forEach(function (key) {
         var t = THEMES[key];
