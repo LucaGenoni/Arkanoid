@@ -8,7 +8,7 @@ const V = require("../lib/musicversion.js");
 const E = require("../lib/endless.js");
 const A = require("../lib/audio.js");
 
-const THEMES = ["neon", "tramonto", "oceano", "fosforo", "arcade"];
+const THEMES = ["oceano", "originale"];
 const main = (t) => M.themed("main", T.palette(t).music, t);
 const pal = (t) => T.palette(t).music;
 const strip = (evs) => evs.map((e) => [e.track, +e.time.toFixed(9), e.midi, e.drum, e.velocity, +e.duration.toFixed(9)]);
@@ -72,8 +72,8 @@ test("the same theme and level give the same music; most levels get a version of
 });
 
 test("two levels with the same choices still vary their repeats differently (the level seed is in the variation seed)", () => {
-	const s = main("neon"), c = { key: 0, order: 0, hook: 0, tempo: 0, swap: 0 };
-	const a = V.build(s, pal("neon"), c, "level:3"), b = V.build(s, pal("neon"), c, "level:4");
+	const s = main("oceano"), c = { key: 0, order: 0, hook: 0, tempo: 0, swap: 0 };
+	const a = V.build(s, pal("oceano"), c, "level:3"), b = V.build(s, pal("oceano"), c, "level:4");
 	assert.deepStrictEqual(strip(M.passEvents(a, 0).filter((e) => e.entry < 3)), strip(M.passEvents(b, 0).filter((e) => e.entry < 3)));
 	assert.notDeepStrictEqual(strip(M.passEvents(a, 1)), strip(M.passEvents(b, 1)));
 });
@@ -97,7 +97,7 @@ test("every version of levels 1-60 and endless depths 1-50 passes the gates, in 
 			if (v.version.fallback) stats.fallbacks++;
 		});
 	});
-	assert.strictEqual(stats.versions, 550);
+	assert.strictEqual(stats.versions, 220);
 });
 
 test("every combination of key, order and hook of every song passes the gates on its own", () => {
@@ -113,10 +113,10 @@ test("every combination of key, order and hook of every song passes the gates on
 });
 
 test("a transposed version moves chords, bass and melody together and keeps every track in its range", () => {
-	const s = main("neon"), v = V.build(s, pal("neon"), { key: 1, order: 0, hook: 0, tempo: 0, swap: 0 }, "x");
-	assert.strictEqual(v.key.root, "G");
-	assert.deepStrictEqual(v.sections.b.chords.map((c) => c.symbol), ["Eb", "F", "Gm", "Dm", "Eb", "F", "Cm", "D"]);
-	assert.deepStrictEqual(v.sections.b.chords[0].pcs, M.chordPcs("Eb"));
+	const s = main("oceano"), v = V.build(s, pal("oceano"), { key: 1, order: 0, hook: 0, tempo: 0, swap: 0 }, "x");
+	assert.strictEqual(v.key.root, "A");
+	assert.deepStrictEqual(v.sections.b.chords.map((c) => c.symbol), ["Cmaj9", "D/C", "Cmaj7", "D/C", "Am7", "G", "D", "D"]);
+	assert.deepStrictEqual(v.sections.b.chords[0].pcs, M.chordPcs("Cmaj9"));
 	["melody", "bass", "pad", "arp"].forEach((tr) => {
 		const a = s.sections.a.tracks[tr], b = v.sections.a.tracks[tr];
 		a.forEach((e, i) => assert.ok([5, -7].includes(b[i].midi - e.midi), tr));
@@ -207,8 +207,8 @@ test("the instrument swaps of the palettes are valid voices in the sounds format
 			M.noteLayers(w.voice, 330, 0.4, 0.8, v.instruments).forEach((l) => assert.deepStrictEqual(S.check(t + w.name, { volume: 1, gap: 0, priority: 1, pitch: null, layers: [l] }).filter((x) => !/longer/.test(x)), []));
 		});
 	});
-	// fosforo stays square only
-	pal("fosforo").swaps.forEach((w) => w.instrument.osc.forEach((o) => assert.strictEqual(o.wave, "square")));
+	// oceano stays sine only
+	pal("oceano").swaps.forEach((w) => w.instrument.osc.forEach((o) => assert.strictEqual(o.wave, "sine")));
 });
 
 // ---- the engine: a new level brings its version at the next bar line
@@ -231,7 +231,7 @@ function rig() {
 
 test("the engine: a new level crosses over at the next bar line to the start of its version", () => {
 	const { ctx, engine, tick } = rig();
-	engine.setTheme("neon");
+	engine.setTheme("oceano");
 	engine.setMusic("main", false);
 	while (ctx.currentTime < 5) tick(0.025);
 	assert.strictEqual(engine.musicState.version.level, "level:1");
@@ -245,7 +245,7 @@ test("the engine: a new level crosses over at the next bar line to the start of 
 	const k = (sw.at - old.loopStart) / old.barDur;
 	assert.ok(Math.abs(k - Math.round(k)) < 1e-9 && sw.at >= ctx.currentTime);
 	for (let i = 0; i < 200; i++) tick(0.025);
-	const v = V.forLevel(main("neon"), pal("neon"), campaign(2));
+	const v = V.forLevel(main("oceano"), pal("oceano"), campaign(2));
 	const after = engine.debug.log.slice(mark).filter((e) => e.kind === "music");
 	after.filter((e) => e.at < sw.at - 1e-9).forEach((e) => assert.strictEqual(e.version, sw.from));
 	after.filter((e) => e.at >= sw.at - 1e-9).forEach((e) => assert.strictEqual(e.version, sw.to));
@@ -266,7 +266,7 @@ test("the engine: a new level crosses over at the next bar line to the start of 
 
 test("renderMusic plays the version of the level asked for", () => {
 	const { engine } = rig();
-	const v = V.forLevel(main("neon"), pal("neon"), campaign(5));
+	const v = V.forLevel(main("oceano"), pal("oceano"), campaign(5));
 	const n = engine.renderMusic("main", v.loopDuration, { level: campaign(5), intensity: 3 });
 	assert.strictEqual(n, M.passEvents(v, 0).length);
 });

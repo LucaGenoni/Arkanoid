@@ -12,7 +12,7 @@ Started in 2021 as a two-person project for the Computer Graphics course at Poli
 - Scene graph with local and world transforms; the arena tilts on strong hits and the old bricks fall when a level ends.
 - Three cameras: two perspective views and a true orthographic one.
 - Lab mode (`L`): live view, projection and view×projection matrices, world axes, light direction, scene graph tree.
-- Lighting: directional key light, cold fill light, arena lamp, a point light for every ball, normal and emissive maps, bloom, five colour themes and a day and night cycle: a midnight sun that circles the arena moves the key light and the sky together.
+- Lighting: directional key light, cold fill light, arena lamp, a point light for every ball, normal and emissive maps, bloom, two colour themes (Ocean, and Original: the look of the 2021 exam with its two levels) and a day and night cycle: a midnight sun that circles the arena moves the key light and the sky together.
 - Shadow mapping with PCF: the midnight sun renders a depth map (2048×2048, 1024 on phones; orthographic, refitted to the arena every frame) and the walls, blocks, bar, balls and power-ups cast soft shadows on each other and on the floor; they dim only the sun, never the neon (`6` on/off, `7` strength, depth map inset in lab mode).
 - Swept time-of-impact collisions; every ball is equal in multiball, and a life is lost only when the last one falls.
 - Power-ups as data: one catalog row per power-up (wide and short paddle, slow and fast ball, multiball, catch, extra life), with stacking effects that expire on their own. Light green cubes are upgrades, dark cubes with orange hazard stripes are downgrades: they differ in brightness and pattern, not only in colour.

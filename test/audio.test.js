@@ -8,8 +8,8 @@ const M = require("../lib/music.js");
 const S = require("../lib/sounds.js");
 const T = require("../lib/themeaudio.js");
 
-// the songs the default theme (neon) plays as "main" and "calm"
-const played = (name) => M.themed(name, T.palette("neon").music, "neon");
+// the songs the default theme (oceano) plays as "main" and "calm"
+const played = (name) => M.themed(name, T.palette("oceano").music, "oceano");
 
 function param(v) {
 	const p = { value: v };
@@ -160,7 +160,7 @@ test("unknown sound names are ignored", () => {
 test("music scheduling: notes are scheduled ahead of the clock, only a look-ahead at a time", () => {
 	const { engine, tick } = rig();
 	engine.setMusic("main", false);
-	for (let i = 0; i < 80; i++) tick(0.025);   // two seconds
+	for (let i = 0; i < 160; i++) tick(0.025);   // four seconds
 	const log = engine.debug.log.filter((e) => e.kind === "music");
 	assert.ok(log.length > 20, "scheduled " + log.length);
 	log.forEach((e) => {

@@ -61,13 +61,20 @@ const BREAK_PARTICLES = 22;
 const BREAK_SPEED = 0.6;
 const BAR_SPARKS = 7;
 const BAR_FLASH_DECAY = 4.5;
+// Original theme: as in 2021 every column of blocks takes a random colour of this wheel at the start of a game.
+// The greens of the 2021 wheel are left out, because the power-ups that help are green
+const COLUMN_COLOURS_2021 = [
+	[1, 0.25, 0], [1, 0.5, 0], [1, 0.75, 0], [1, 1, 0], [0, 1, 1], [0, 0.75, 1], [0, 0.5, 1], [0, 0.25, 1], [0, 0, 1],
+	[0.25, 0, 1], [0.5, 0, 1], [0.75, 0, 1], [1, 0, 1], [1, 0, 0.75], [1, 0, 0.5], [1, 0, 0.25], [1, 0, 0],
+];
 
 class Arkanoid {
 	// opts (optional): { mode: "endless", seed } for the endless mode (lib/endless.js), { mode: "levels", level }
-	// for one level played alone (lib/progress.js); campaign otherwise (the same generated levels for everyone, Endless.CAMPAIGN_SEED)
+	// for one level played alone (lib/progress.js), { mode: "original" } for the two levels of 2021 (Original theme,
+	// Levels.ORIGINAL); campaign otherwise (the same generated levels for everyone, Endless.CAMPAIGN_SEED)
 	// (random when missing) that decides the generated levels after the hand-made ones
 	constructor(levelIndex,velocityBall,velocityBar,opts) {
-		this.mode = opts && (opts.mode === "endless" || opts.mode === "levels") ? opts.mode : "campaign";
+		this.mode = opts && (opts.mode === "endless" || opts.mode === "levels" || opts.mode === "original") ? opts.mode : "campaign";
 		// the level a single-level game plays: an open one, level 1 otherwise
 		this.singleLevel = 0;
 		if (this.mode === "levels") {
@@ -323,6 +330,8 @@ class Arkanoid {
 		this.formationOffset = 0;
 		this.block = [];
 		this.powerup = [];
+		// Original theme: the colour of each column of blocks, chosen once per game (columnColour)
+		this.columnColours = {};
 		// the first level of a game is needed now: a generated one (Endless) is chosen on this thread
 		this.createBlocks(this.levelNow(this.levelIndex));
 		this.showLevel();
@@ -360,6 +369,7 @@ class Arkanoid {
 			var b = setup.newObject("Block " + self.block.length, [cell.cx, cell.cy, 0], dimensions, uniform, setup.shaders.lightTextureNormal, setup.geometries.cube);
 			b.typeBlock = cell.typeBlock;
 			b.row = cell.colourRow;
+			b.column = cell.column;
 			b.hits = cell.hits;
 			b.maxHits = cell.hits;
 			// indestructible blocks never drop anything and do not use up the drop chance
@@ -372,16 +382,30 @@ class Arkanoid {
 	}
 
 	// colour and neon strength of a block from the hits it has left (Rules.blockLook).
-	// Indestructible blocks are a dark steel grey that no theme changes.
+	// Indestructible blocks are a dark steel grey that no theme changes. The Original theme gives the plain
+	// blocks the colour of their column and the striped textures of 2021, without neon
 	applyBlockLook(b) {
 		var look = Rules.blockLook(b.hits, b.maxHits);
-		var base = look.metal ? [0.3, 0.32, 0.36, 1] : Arkanoid.blockColor(b.typeBlock, b.row);
+		var old = currentTheme().look === "2021";
+		var base = look.metal ? [0.3, 0.32, 0.36, 1]
+			: old && b.typeBlock === 1 ? this.columnColour(b.column) : Arkanoid.blockColor(b.typeBlock, b.row);
 		b.uniforms.u_color = [base[0] * look.tint, base[1] * look.tint, base[2] * look.tint, base[3]];
 		b.uniforms.u_glowColor = [
 			base[0] + (1 - base[0]) * look.rim, base[1] + (1 - base[1]) * look.rim,
 			base[2] + (1 - base[2]) * look.rim, base[3]];
-		b.uniforms.u_glow = look.glow;
+		b.uniforms.u_glow = old ? 0 : look.glow;
 		b.uniforms.u_emissive = look.metal ? 0.12 : 0;
+		b.uniforms.u_diffuseTexture.texture = old ? setup.textures.block2021Diffuse : setup.textures.blockDiffuse;
+		b.uniforms.u_normalTexture.texture = old ? setup.textures.block2021Normal : setup.textures.blockNormal;
+	}
+
+	// Original theme: the colour of a column of blocks, picked at random the first time it is asked in this game
+	columnColour(column) {
+		if (!this.columnColours[column]) {
+			var c = COLUMN_COLOURS_2021[Math.floor(Math.random() * COLUMN_COLOURS_2021.length)];
+			this.columnColours[column] = [c[0], c[1], c[2], 1];
+		}
+		return this.columnColours[column];
 	}
 
 	// one scene graph node per block, below the formation
@@ -432,6 +456,10 @@ class Arkanoid {
 	}
 
 	isEndless() { return this.mode === "endless"; }
+	// the two levels of 2021, played with the Original theme: the game is won when the second is cleared
+	isOriginal() { return this.mode === "original"; }
+	// the hand-made levels of this game
+	handMade() { return this.isOriginal() ? Levels.ORIGINAL : Levels.LEVELS; }
 	// one level of the campaign played alone: it ends when cleared or when the lives run out
 	isLevels() { return this.mode === "levels"; }
 
@@ -439,7 +467,7 @@ class Arkanoid {
 	// depth is index + 1; in the campaign the levels after the hand-made ones come from the fixed master seed
 	generatedTarget(index) {
 		if (this.isEndless()) return { seed: this.seed, depth: index + 1 };
-		if (index < Levels.LEVELS.length) return null;
+		if (this.isOriginal() || index < Levels.LEVELS.length) return null;
 		return LevelFilter.campaignTarget(this.masterSeed, index + 1, Levels.LEVELS.length);
 	}
 
@@ -463,7 +491,7 @@ class Arkanoid {
 	// with no rows, and never another layout
 	levelFor(index) {
 		var t = this.generatedTarget(index);
-		if (!t) return Levels.LEVELS[index];
+		if (!t) return this.handMade()[index];
 		if (this.generated[index]) return this.generated[index];
 		var lv = levelPrep.get(t.seed, t.depth);
 		return lv ? this.nameLevel(index, lv) : { name: "Preparing", rows: [], preparing: true };
@@ -472,7 +500,7 @@ class Arkanoid {
 	// the level at an index, chosen on this thread when the worker has not delivered it
 	levelNow(index) {
 		var t = this.generatedTarget(index);
-		if (!t) return Levels.LEVELS[index];
+		if (!t) return this.handMade()[index];
 		return this.nameLevel(index, levelPrep.now(t.seed, t.depth));
 	}
 
@@ -1421,8 +1449,9 @@ class Arkanoid {
 	// the level is cleared when no breakable block is left (indestructible ones are ignored)
 	checkLevelCleared() {
 		if (Rules.breakableCount(this.block) > 0 || this.isOver()) return;
-		// the campaign and the endless mode never end by winning: only a single level can be won
-		if (!this.isLevels()) {
+		// the campaign and the endless mode never end by winning: only a single level, or the last of 2021, can be won
+		var last = this.isLevels() || (this.isOriginal() && this.levelIndex === Levels.ORIGINAL.length - 1);
+		if (!last) {
 			this.startNextLevel();
 		} else {
 			var gameDuration = Math.max(this.playTime, 1);
@@ -1438,9 +1467,10 @@ class Arkanoid {
 
 	// best score, kept in localStorage (it may be unavailable: then it only lasts for the session).
 	// The campaign keeps the best score in arkanoid.record and the best level in arkanoid.record.level; the endless mode keeps { score, depth } in
-	// arkanoid.record.endless (lib/endless.js), apart.
+	// arkanoid.record.endless (lib/endless.js), apart. The two levels of 2021 keep their best score in arkanoid.record.original.
 	loadRecord() {
 		try {
+			if (this.isOriginal()) return Rules.parseRecord(localStorage.getItem("arkanoid.record.original"));
 			if (this.isEndless()) {
 				var r = Endless.parseRecord(localStorage.getItem("arkanoid.record.endless"));
 				this.recordDepth = r.depth;
@@ -1468,6 +1498,13 @@ class Arkanoid {
 			var r = Progress.recordBest(Progress.load(Progress.store(), Levels.LEVELS.length), this.singleLevel, score);
 			this.newRecord = r.beaten;
 			if (r.beaten) { this.record = Math.floor(score); Progress.save(Progress.store(), r.progress); }
+			return;
+		}
+		if (this.isOriginal()) {
+			this.newRecord = score > this.record;
+			if (!this.newRecord) return;
+			this.record = score;
+			try { localStorage.setItem("arkanoid.record.original", String(score)); } catch (e) { /* storage not available */ }
 			return;
 		}
 		var reached = this.levelIndex + 1;

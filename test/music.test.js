@@ -118,7 +118,7 @@ test("parse errors carry the line number", () => {
 });
 
 // the game songs: one per colour theme, each with a calm version
-const THEMES = ["neon", "tramonto", "oceano", "fosforo", "arcade"];
+const THEMES = ["oceano", "originale"];
 const pcOf = (m) => ((m % 12) + 12) % 12;
 
 test("the game scores parse: every theme has a song and a calm song, 90 to 150 seconds long", () => {
@@ -390,16 +390,14 @@ test("the layers of every game song: pad, bass and hats always, the melody from 
 });
 
 test("a theme change finds the same entry of the order in the other song", () => {
-	const neon = M.song("neon"), arcade = M.song("arcade"), oceano = M.song("oceano");
-	// neon bar 6 is in entry 1 (a, bars 4-11): arcade entry 1 is also a, bars 4-11
-	assert.strictEqual(M.matchBar(neon, 6, arcade), 6);
-	assert.strictEqual(M.matchBar(neon, 11, oceano), 11);
-	// neon entry 6 (b) -> arcade entry 6 (a), the same bar inside it
-	assert.strictEqual(M.matchBar(neon, neon.plan[6].startBar + 2, arcade), arcade.plan[6].startBar + 2);
+	const originale = M.song("originale"), oceano = M.song("oceano");
+	// oceano bar 6 is in entry 1 (a, bars 4-11): originale entry 1 is also a, bars 4-11
+	assert.strictEqual(M.matchBar(oceano, 6, originale), 6);
+	assert.strictEqual(M.matchBar(originale, 11, oceano), 11);
+	// oceano entry 3 (breakdown, bars 20-27) -> originale entry 3 (a), the same bar inside it
+	assert.strictEqual(M.matchBar(oceano, oceano.plan[3].startBar + 2, originale), originale.plan[3].startBar + 2);
 	// past the end of a shorter order: the start of the song
-	assert.strictEqual(M.matchBar(arcade, arcade.plan[8].startBar, oceano), 0);
-	// an offset longer than the other entry: the start of that entry (fosforo a has 16 bars, neon a 8)
-	assert.strictEqual(M.matchBar(M.song("fosforo"), 20, neon), neon.plan[1].startBar);
+	assert.strictEqual(M.matchBar(originale, originale.plan[8].startBar, oceano), 0);
 });
 
 test("voices turn notes and drum hits into layers in the sounds format", () => {

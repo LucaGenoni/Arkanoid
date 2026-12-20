@@ -46,7 +46,7 @@ test("a pattern that does not fit is scaled uniformly", () => {
 });
 
 test("no block lies outside the field or overlaps another", () => {
-	const cases = L.LEVELS.concat([{ rows: ["#".repeat(30)] }, { rows: Array(30).fill("#".repeat(20)) }]);
+	const cases = L.LEVELS.concat(L.ORIGINAL, [{ rows: ["#".repeat(30)] }, { rows: Array(30).fill("#".repeat(20)) }]);
 	cases.forEach((lv) => {
 		const bs = L.layout(lv).blocks;
 		bs.forEach((b) => {
@@ -87,6 +87,18 @@ const unreachable = (lv) => require("../lib/endless.js").unreachable(lv.rows);
 test("every breakable block can be reached around the indestructible ones", () => {
 	L.LEVELS.forEach((lv) => {
 		assert.deepStrictEqual(unreachable(lv).map((b) => b.row + "," + b.column), [], lv.name);
+	});
+});
+
+test("the Original theme plays the two levels of 2021: the wall, then the surprise", () => {
+	assert.deepStrictEqual(L.ORIGINAL.map((lv) => lv.name), ["Wall", "Surprise"]);
+	assert.deepStrictEqual(L.ORIGINAL[0].rows, L.LEVELS[0].rows);
+	const surprise = L.ORIGINAL[1].rows;
+	// every cell of the 2021 map is two blocks stacked, and every block breaks with one hit
+	for (let i = 0; i < surprise.length; i += 2) assert.strictEqual(surprise[i], surprise[i + 1]);
+	L.ORIGINAL.forEach((lv) => {
+		assert.ok(L.layout(lv).blocks.every((b) => b.hits === 1), lv.name);
+		assert.deepStrictEqual(unreachable(lv), [], lv.name);
 	});
 });
 

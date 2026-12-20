@@ -12,7 +12,7 @@ const A = require("../lib/audio.js");
 const THEME_KEYS = [...fs.readFileSync(path.join(__dirname, "../lib/themes.js"), "utf8").matchAll(/^\t(\w+): \{\r?\n\t\tlabel:/gm)].map((m) => m[1]);
 
 test("the theme names were found", () => {
-	assert.deepStrictEqual(THEME_KEYS, ["neon", "tramonto", "oceano", "fosforo", "arcade"]);
+	assert.deepStrictEqual(THEME_KEYS, ["oceano", "originale"]);
 });
 
 test("every theme has a complete palette and every palette belongs to a theme", () => {
@@ -26,10 +26,10 @@ test("every theme has a complete palette and every palette belongs to a theme", 
 		["song", "calm", "instruments", "kit"].forEach((f) => assert.ok(p.music[f] !== undefined, k + " music." + f));
 		assert.strictEqual(p.music.song, k);
 		assert.strictEqual(p.music.calm, k + "-calm");
-		["bass", "arp", "pad", "lead", "bell"].forEach((v) => k === "neon" || assert.ok(p.music.instruments[v], k + " instrument " + v));
+		["bass", "arp", "pad", "lead", "bell"].forEach((v) => assert.ok(p.music.instruments[v], k + " instrument " + v));
 	});
 	Object.keys(T.PALETTES).forEach((k) => assert.ok(THEME_KEYS.includes(k), k));
-	assert.strictEqual(T.palette("nope"), T.PALETTES.neon);
+	assert.strictEqual(T.palette("nope"), T.PALETTES.oceano);
 	assert.strictEqual(T.known("nope"), false);
 });
 
@@ -45,18 +45,16 @@ test("every sound stays valid under every palette", () => {
 test("a palette changes the timbre: waves, pitch, brightness, length and noise", () => {
 	const base = S.resolve("blockBreak", { row: 4 });
 	const ocean = S.resolve("blockBreak", { row: 4 }, T.palette("oceano").sfx);
-	const arcade = S.resolve("blockBreak", { row: 4 }, T.palette("arcade").sfx);
+	const originale = S.resolve("blockBreak", { row: 4 }, T.palette("originale").sfx);
 	assert.strictEqual(base.layers[0].wave, "sawtooth");
 	assert.strictEqual(ocean.layers[0].wave, "sine");
-	assert.strictEqual(arcade.layers[0].wave, "square");
-	assert.ok(ocean.layers[0].f0 < base.layers[0].f0 && arcade.layers[0].f0 > base.layers[0].f0);
+	assert.strictEqual(originale.layers[0].wave, "square");
+	assert.ok(ocean.layers[0].f0 < base.layers[0].f0 && originale.layers[0].f0 > base.layers[0].f0);
 	assert.ok(ocean.layers[0].filter.f0 < base.layers[0].filter.f0);
 	assert.ok(ocean.duration > base.duration);
-	assert.ok(S.resolve("blockBreak", { row: 4 }, T.palette("fosforo").sfx).duration < base.duration);
+	assert.ok(originale.duration < base.duration);
 	assert.ok(ocean.layers[2].gain < base.layers[2].gain);
 	assert.ok(ocean.layers[0].vibrato);
-	// the neon palette is the plain catalog
-	assert.deepStrictEqual(S.resolve("blockBreak", { row: 4 }, T.palette("neon").sfx).layers, base.layers);
 	// the catalog itself is not touched
 	assert.strictEqual(S.CATALOG.blockBreak.layers[0].wave, "sawtooth");
 	// the row still picks the note under any palette
@@ -88,12 +86,10 @@ test("every theme plays its own song and its own calm song, with its instruments
 	});
 	assert.strictEqual(M.themed("nope", {}, "x"), null);
 	assert.strictEqual(M.themed("main", {}, "x"), null);
-	// the neon instruments are the base ones
-	assert.deepStrictEqual(M.themed("main", T.palette("neon").music, "neon").instruments.lead, M.INSTRUMENTS.lead);
 });
 
 test("a brighter level opens the filters of the melodic voices", () => {
-	const s = M.themed("main", T.palette("tramonto").music, "tramonto");
+	const s = M.themed("main", T.palette("oceano").music, "oceano");
 	const dim = M.noteLayers("lead", 440, 0.5, 1, s.instruments, s.bright[0]);
 	const lit = M.noteLayers("lead", 440, 0.5, 1, s.instruments, s.bright[3]);
 	assert.ok(lit[0].filter.f0 > dim[0].filter.f0);
@@ -101,10 +97,10 @@ test("a brighter level opens the filters of the melodic voices", () => {
 });
 
 test("drum kits: a theme can make the snare pure noise and scale the hats", () => {
-	const noiseSnare = M.drumLayers("snare", 1, T.palette("arcade").music.kit);
+	const noiseSnare = M.drumLayers("snare", 1, T.palette("originale").music.kit);
 	assert.ok(noiseSnare.every((l) => l.wave === "noise"));
 	assert.ok(M.drumLayers("snare", 1).some((l) => l.wave !== "noise"));
-	assert.ok(M.drumLayers("hat", 1, T.palette("tramonto").music.kit)[0].gain < M.drumLayers("hat", 1)[0].gain);
+	assert.ok(M.drumLayers("hat", 1, T.palette("oceano").music.kit)[0].gain < M.drumLayers("hat", 1)[0].gain);
 });
 
 // ---- the engine switches theme on a fake context
@@ -131,13 +127,13 @@ function rig() {
 // a theme change at about `at` seconds: checks the crossover and returns what was found
 function crossover(at, to) {
 	const { ctx, engine, tick } = rig();
-	engine.setTheme("neon");
+	engine.setTheme("oceano");
 	engine.setMusic("main", false);
 	while (ctx.currentTime < at) tick(0.025);
-	const neon = M.themed("main", T.palette("neon").music, "neon");
+	const old = M.themed("main", T.palette("oceano").music, "oceano");
 	const start = engine.musicState.loopStart;
-	const bar = Math.floor((ctx.currentTime + 0.04 - start) / neon.barDur);
-	const boundary = start + (bar + 1) * neon.barDur;
+	const bar = Math.floor((ctx.currentTime + 0.04 - start) / old.barDur);
+	const boundary = start + (bar + 1) * old.barDur;
 	const mark = engine.debug.log.length;
 	engine.setTheme(to);
 	assert.strictEqual(engine.musicState.theme, to);
@@ -145,9 +141,9 @@ function crossover(at, to) {
 	for (let i = 0; i < 160; i++) tick(0.025);
 	const after = engine.debug.log.slice(mark).filter((e) => e.kind === "music");
 	const other = M.themed("main", T.palette(to).music, to);
-	const target = M.matchBar(neon, (bar + 1) % neon.bars, other);
+	const target = M.matchBar(old, (bar + 1) % old.bars, other);
 	// the old theme schedules only up to the bar line, the new one only from it
-	after.filter((e) => e.at < boundary - 1e-9).forEach((e) => assert.strictEqual(e.song, "neon"));
+	after.filter((e) => e.at < boundary - 1e-9).forEach((e) => assert.strictEqual(e.song, "oceano"));
 	after.filter((e) => e.at >= boundary - 1e-9).forEach((e) => assert.strictEqual(e.song, to));
 	// the first note of the new theme starts on the bar line, at the bar Music.matchBar chose
 	const first = after.find((e) => e.song === to);
@@ -166,18 +162,18 @@ function crossover(at, to) {
 }
 
 test("changing theme crosses over at the next bar line to the new theme's song, at the same entry of its order", () => {
-	// inside the intro: the same bar of the arcade intro
-	const a = crossover(2.5, "arcade");
+	// inside the intro: the same bar of the originale intro
+	const a = crossover(2.5, "originale");
 	assert.strictEqual(a.target, a.bar + 1);
-	// inside neon's first chorus (entry 2, bars 12-19): the same bar of the fosforo chorus (16 bars of 7/8)
-	const f = crossover(12.5 * 60 / 112 * 4, "fosforo");
+	// inside oceano's first chorus (entry 2, bars 12-19): the same bar of the originale chorus (a different tempo)
+	const f = crossover(12.5 * 60 / 80 * 4, "originale");
 	assert.strictEqual(f.other.plan[M.entryAt(f.other, f.target)].section, "b");
 	assert.strictEqual(M.entryAt(f.other, f.target), 2);
 });
 
 test("intensity: only the layers up to the level play, a change waits for the next bar line and fades there", () => {
 	const { ctx, engine, tick } = rig();
-	const song = M.themed("main", T.palette("neon").music, "neon");
+	const song = M.themed("main", T.palette("oceano").music, "oceano");
 	engine.setIntensity(0);
 	engine.setMusic("main", false);
 	for (let i = 0; i < 120; i++) tick(0.025);
@@ -193,7 +189,7 @@ test("intensity: only the layers up to the level play, a change waits for the ne
 	let mark = engine.debug.log.length, asked = ctx.currentTime;
 	engine.setIntensity(3);
 	assert.strictEqual(engine.musicState.level, 0, "nothing changes before the bar line");
-	for (let i = 0; i < 300; i++) tick(0.025);
+	for (let i = 0; i < 700; i++) tick(0.025);
 	let after = engine.debug.log.slice(mark);
 	let change = after.filter((e) => e.kind === "layer");
 	assert.strictEqual(change.length, 1);
@@ -225,13 +221,13 @@ test("the calm song has no layers: it plays every track whatever the intensity",
 	assert.ok(!engine.debug.log.some((e) => e.kind === "layer"));
 });
 
-test("a new sound uses the new palette at once; an unknown theme means neon", () => {
+test("a new sound uses the new palette at once; an unknown theme means oceano", () => {
 	const { engine } = rig();
-	engine.setTheme("oceano");
-	assert.strictEqual(engine.theme, "oceano");
+	engine.setTheme("originale");
+	assert.strictEqual(engine.theme, "originale");
 	assert.ok(engine.play("launch"));
 	engine.setTheme("nope");
-	assert.strictEqual(engine.theme, "neon");
+	assert.strictEqual(engine.theme, "oceano");
 });
 
 test("changing theme while the music is paused keeps it paused and resumes in the new theme", () => {
@@ -239,9 +235,9 @@ test("changing theme while the music is paused keeps it paused and resumes in th
 	engine.setMusic("main", false);
 	for (let i = 0; i < 100; i++) tick(0.025);
 	engine.setMusic("main", true);
-	engine.setTheme("fosforo");
+	engine.setTheme("originale");
 	assert.strictEqual(engine.musicState.paused, true);
-	assert.strictEqual(engine.musicState.theme, "fosforo");
+	assert.strictEqual(engine.musicState.theme, "originale");
 	const mark = engine.debug.log.length;
 	engine.setMusic("main", false);
 	for (let i = 0; i < 40; i++) tick(0.025);
