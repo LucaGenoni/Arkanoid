@@ -168,8 +168,9 @@ body,
     color: var(--neon-cyan);
 }
 
-/* theme picker in the menu */
-#theme-list {
+/* theme picker, in the menu and on the start screen */
+#theme-list,
+.start-themes {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -601,6 +602,8 @@ body.preparing #preparing { opacity: 1; animation: preparing-pulse 1.6s ease-in-
 }
 #start-screen.open { display: flex; }
 .start-card { max-width: 560px; text-align: left; }
+.start-themes { margin: 10px 0 12px; }
+.start-about { display: block; margin-top: 10px; text-align: center; font-family: var(--ui-font); font-size: 0.85rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--neon-cyan); }
 /* Play stays in view at the bottom of the card while the level grid scrolls (phones) */
 .start-card #start-play {
     position: sticky;

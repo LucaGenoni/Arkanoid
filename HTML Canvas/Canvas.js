@@ -17,18 +17,8 @@ document.addEventListener("DOMContentLoaded", function(){
     // without WebGL 2 lib/start.js has shown the notice and the game never started: no menus to wire up
     if (!gl) return;
 
-    // theme picker: one button per theme, with a swatch of its colours
-    Object.keys(THEMES).forEach(function (key) {
-        var t = THEMES[key];
-        var stops = [t.ui.accent, t.blocks.rows[0], t.blocks.rows[2], t.ui.accent2].join(", ");
-        var btn = $('<button type="button" class="theme-option"></button>')
-            .attr("data-theme", key)
-            .append($('<span class="theme-swatch"></span>').css("background", "linear-gradient(90deg, " + stops + ")"))
-            .append($('<span class="theme-name"></span>').text(t.label));
-        btn.click(function () { setTheme(key); });
-        if (key === themeName) btn.addClass("active");
-        $("#theme-list").append(btn);
-    });
+    // theme picker (lib/themes.js: the same buttons are on the start screen)
+    document.getElementById("theme-list").innerHTML = themeButtonsHtml();
 
     //the icons are buttons for the keyboard; a mouse or touch click gives the focus back to the page, so that
     //Space (the launch key) does not press the icon again
