@@ -125,7 +125,6 @@ class Arkanoid {
 		this.held = { left: false, right: false, up: false, down: false };
 		// field x the finger asks the bar to reach (null: no touch), see lib/touch.js
 		this.touchBarX = null;
-		this.touchSteer = null;
 		// the autopilot (lib/autopilot.js) when it plays, and its inputs for the current step
 		this.autopilot = null;
 		this.autoInput = null;
@@ -773,11 +772,6 @@ class Arkanoid {
 	// slowing down on the last step so it stops exactly under the finger
 	applyTouch() {
 		if (this.autopilot) { this.driveAutopilot(); return; }
-		// hold mode: the finger gives the speed directly (-1..1)
-		if (this.touchSteer !== null && this.touchSteer !== undefined) {
-			this.bar.move = this.touchSteer;
-			return;
-		}
 		if (this.touchBarX === null) return;
 		var step = this.velocityBar * STEP_SCALE;
 		var m = (this.touchBarX - this.bar.center[0]) / step;
@@ -798,7 +792,6 @@ class Arkanoid {
 		this.autopilot = on ? (this.autopilot || Autopilot.create()) : null;
 		this.autoInput = null;
 		this.touchBarX = null;
-		this.touchSteer = null;
 		this.releaseKeys();
 	}
 

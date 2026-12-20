@@ -8,7 +8,6 @@ function openMenu(){
 
 function closeMenu(){
     document.getElementById('menu').style.display = "none";
-    if (typeof screens !== "undefined") screens.cancelCapture();
 }
 
 //when the page is loaded and everything is ready:
