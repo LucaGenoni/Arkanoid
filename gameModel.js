@@ -216,7 +216,7 @@ class Arkanoid {
 								utils.MakeScaleNuMatrix(dimensions[0], dimensions[1], dimensions[2]))
 						),
 						u_diffuseTexture: { texture: setup.textures.wallDiffuse, sampler: setup.samplers.nearest },
-						u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
+						u_normalTexture: { texture: setup.textures.wallNormal, sampler: setup.samplers.nearest },
 						u_glowTexture: { texture: setup.textures.wallGlow, sampler: setup.samplers.nearest },
 						u_glow: 1.0,
 						// the fixed arena lamp lights the walls only a little, so the side that faces the
@@ -240,7 +240,7 @@ class Arkanoid {
 							utils.MakeScaleNuMatrix(dimensions[0], dimensions[1], dimensions[2])
 						),
 						u_diffuseTexture: { texture: setup.textures.wallDiffuse, sampler: setup.samplers.nearest },
-						u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
+						u_normalTexture: { texture: setup.textures.wallNormal, sampler: setup.samplers.nearest },
 						u_glowTexture: { texture: setup.textures.wallGlow, sampler: setup.samplers.nearest },
 						u_glow: 1.0,
 						// the fixed arena lamp lights the walls only a little, so the side that faces the
@@ -265,7 +265,7 @@ class Arkanoid {
 								utils.MakeScaleNuMatrix(dimensions[0], dimensions[1], dimensions[2]))
 						),
 						u_diffuseTexture: { texture: setup.textures.wallDiffuse, sampler: setup.samplers.nearest },
-						u_normalTexture: { texture: setup.textures.flatNormal, sampler: setup.samplers.nearest },
+						u_normalTexture: { texture: setup.textures.wallNormal, sampler: setup.samplers.nearest },
 						u_glowTexture: { texture: setup.textures.wallGlow, sampler: setup.samplers.nearest },
 						u_glow: 1.0,
 						// the fixed arena lamp lights the walls only a little, so the side that faces the
